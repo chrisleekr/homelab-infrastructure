@@ -32,7 +32,7 @@ This document provides essential context for AI models interacting with this cod
 
 - **Terraform**: snake_case for resources/variables
 - **Templates**: `.j2` (Ansible Jinja2), `.tftpl` (Terraform)
-- **Domains**: `service.chrislee.local` in every tracked file (code, defaults, docs, examples, comments). Never commit a real public domain or home IP.
+- **Domains**: `service.chrislee.local` in every tracked file (code, defaults, docs, examples, comments). Never commit a real homelab domain or home IP; public upstream URLs (GitHub, chart repos, vendor docs) are fine.
 - **Resources**: Use consistent prefixes (e.g., `gitlab_`, `prometheus_`, `minio_`)
 - **Files**: kebab-case for playbooks, snake_case for variables
 
