@@ -6,7 +6,7 @@ ARG BUILDPLATFORM
 ARG TARGETARCH
 
 # https://dl.k8s.io/release/stable.txt
-ARG KUBECTL_VERSION=1.37.2
+ARG KUBECTL_VERSION=1.37.3
 # https://github.com/helm/helm/releases
 ARG HELM_VERSION=4.3.2
 # https://developer.hashicorp.com/terraform/install
@@ -50,26 +50,30 @@ RUN set -eux; \
   bind-tools=9.20.30-r0 \
   git=2.54.1-r0 \
   graphviz=12.2.1-r3 \
-  python3=3.14.10-r1 \
+  python3=3.14.10-r2 \
   pre-commit=4.6.0-r0 \
   shellcheck=0.11.0-r1 \
   bash-completion=2.17.0-r1 \
   && \
   \
+  # Every download retries on any error, so a dropped TLS stream does not fail the build. Each writes
+  # to a file, because a retry cannot rewind data already piped into tar.
   # Install kubectl
-  curl -fsSL https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl -o /usr/local/bin/kubectl && \
+  curl -fsSL --retry 5 --retry-all-errors https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl -o /usr/local/bin/kubectl && \
   chmod +x /usr/local/bin/kubectl && \
   kubectl version --client && \
   \
   # Install Helm - https://get.helm.sh/helm-v3.11.1-linux-arm64.tar.gz
-  curl -L https://get.helm.sh/helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz | tar xz && \
+  curl -fsSL --retry 5 --retry-all-errors https://get.helm.sh/helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz -o helm.tar.gz && \
+  tar xzf helm.tar.gz && \
+  rm helm.tar.gz && \
   mv linux-${TARGETARCH}/helm /usr/local/bin/helm && \
   chmod +x /usr/local/bin/helm && \
   rm -rf linux-${TARGETARCH} && \
   helm version && \
   \
   # Install Terraform - https://releases.hashicorp.com/terraform/1.3.9/terraform_1.3.9_linux_arm64.zip
-  curl -L https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip -o terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
+  curl -fsSL --retry 5 --retry-all-errors https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip -o terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
   unzip terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
   rm terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
   mv terraform /usr/local/bin/terraform && \
@@ -81,8 +85,8 @@ RUN set -eux; \
   sshpass=1.10-r0 \
   g++=15.2.0-r5 \
   gcc=15.2.0-r5 \
-  libffi-dev=3.5.2-r1 \
-  python3-dev=3.14.10-r1 && \
+  libffi-dev=3.8.2-r0 \
+  python3-dev=3.14.10-r2 && \
   # Setup Python virtual environment
   python3 -m venv .venv && \
   . .venv/bin/activate && \
@@ -121,7 +125,7 @@ RUN set -eux; \
   esac && \
   TFLINT_ARCHIVE="tflint_linux_${TARGETARCH}.zip" && \
   TFLINT_BASE="https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}" && \
-  curl -fsSL "${TFLINT_BASE}/${TFLINT_ARCHIVE}" -o "${TFLINT_ARCHIVE}" && \
+  curl -fsSL --retry 5 --retry-all-errors "${TFLINT_BASE}/${TFLINT_ARCHIVE}" -o "${TFLINT_ARCHIVE}" && \
   printf '%s  %s\n' "${TFLINT_SHA256}" "${TFLINT_ARCHIVE}" | sha256sum -c - && \
   unzip -o "${TFLINT_ARCHIVE}" -d /usr/local/bin && \
   chmod +x /usr/local/bin/tflint && \
@@ -136,8 +140,8 @@ RUN set -eux; \
   *) echo "unsupported arch for bws: ${TARGETARCH}" && exit 1 ;; \
   esac && \
   BWS_BASE="https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}" && \
-  curl -fsSL "${BWS_BASE}/bws-${BWS_TARGET}-${BWS_VERSION}.zip" -o bws.zip && \
-  curl -fsSL "${BWS_BASE}/bws-sha256-checksums-${BWS_VERSION}.txt" -o bws-sums.txt && \
+  curl -fsSL --retry 5 --retry-all-errors "${BWS_BASE}/bws-${BWS_TARGET}-${BWS_VERSION}.zip" -o bws.zip && \
+  curl -fsSL --retry 5 --retry-all-errors "${BWS_BASE}/bws-sha256-checksums-${BWS_VERSION}.txt" -o bws-sums.txt && \
   grep "bws-${BWS_TARGET}-${BWS_VERSION}.zip" bws-sums.txt | awk '{print $1"  bws.zip"}' | sha256sum -c - && \
   unzip -o bws.zip -d /usr/local/bin && \
   chmod +x /usr/local/bin/bws && \

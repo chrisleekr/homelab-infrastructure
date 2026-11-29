@@ -24,16 +24,16 @@ resource "kubectl_manifest" "prometheus_rules" {
 }
 
 resource "helm_release" "prometheus_operator" {
+  # The Secret references below order the Secrets before this release.
   depends_on = [
     kubernetes_namespace_v1.monitoring_namespace,
-    random_password.grafana_admin_password,
     kubectl_manifest.prometheus_rules
   ]
 
   name       = "kube-prometheus-stack"
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
-  version    = "93.5.0"
+  version    = "94.2.1"
   namespace  = kubernetes_namespace_v1.monitoring_namespace.metadata[0].name
   # Default 0 keeps every revision as a Secret that kube-apiserver holds in memory.
   max_history = 3
@@ -44,21 +44,20 @@ resource "helm_release" "prometheus_operator" {
     templatefile(
       "${path.module}/templates/prometheus-stack-values.tftpl",
       {
-        grafana_admin_password = random_password.grafana_admin_password.result
+        grafana_admin_secret = kubernetes_secret_v1.grafana_admin.metadata[0].name
 
         persistence_storage_class_name = var.prometheus_persistence_storage_class_name
         persistence_size               = var.prometheus_persistence_size
 
-        alertmanager_slack_channel     = var.prometheus_alertmanager_slack_channel
-        alertmanager_slack_credentials = var.prometheus_alertmanager_slack_credentials
+        alertmanager_slack_channel = var.prometheus_alertmanager_slack_channel
+        alertmanager_secret        = kubernetes_secret_v1.alertmanager_credentials.metadata[0].name
 
-        alertmanager_webhook_url   = var.prometheus_alertmanager_webhook_url
-        alertmanager_webhook_token = var.prometheus_alertmanager_webhook_token
+        alertmanager_webhook_url = var.prometheus_alertmanager_webhook_url
+        # Only whether a token is set reaches the values. Keeping the values non-sensitive also
+        # makes their plan diff readable.
+        alertmanager_webhook_auth = nonsensitive(var.prometheus_alertmanager_webhook_token != "")
 
-        minio_job_bearer_token          = var.prometheus_minio_job_bearer_token
-        minio_job_node_bearer_token     = var.prometheus_minio_job_node_bearer_token
-        minio_job_bucket_bearer_token   = var.prometheus_minio_job_bucket_bearer_token
-        minio_job_resource_bearer_token = var.prometheus_minio_job_resource_bearer_token
+        prometheus_minio_secret = kubernetes_secret_v1.prometheus_minio_tokens.metadata[0].name
 
         node_exporter_external_targets = var.prometheus_node_exporter_external_targets
       }
