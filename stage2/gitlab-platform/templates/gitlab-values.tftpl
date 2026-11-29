@@ -723,7 +723,7 @@ gitlab-runner:
         [runners.kubernetes]
           namespace = "{{.Release.Namespace}}"
           # Exact tag so a runner job image change is reviewed. docker:stable is frozen upstream since 2020.
-          image = "docker:29.10.0"
+          image = "docker:29.10.1"
           privileged = true
           # Without these, job pods are BestEffort and invisible to the scheduler: it cannot
           # account for them, so concurrent jobs overcommit the node. Requests sit near the typical

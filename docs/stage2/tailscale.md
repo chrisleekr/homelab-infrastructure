@@ -30,6 +30,10 @@ flowchart TB
 
 The pod runs with `TS_USERSPACE=false`, so it uses kernel networking and needs the `/dev/net/tun` host path, `privileged`, and `NET_ADMIN` plus `NET_RAW`. A `sysctler` init container enables IPv4 and IPv6 forwarding, without which a subnet router forwards nothing.
 
+`TS_DEBUG_FIREWALL_MODE=nftables` pins the firewall backend, since the iptables default fails on hosts without legacy iptables tables and leaves forwarded traffic un-masqueraded. A healthy pod logs no `router config failed` line; check with `kubectl -n vpn logs deploy/tailscale | grep -i 'router config failed'`.
+
+Exit-node clients resolve DNS through the pod, so it runs with `dnsPolicy: Default` and gets the node's resolver. Under cluster DNS, the CoreDNS gateway rewrites (see [kubernetes.md](kubernetes.md)) would hand clients an unreachable ClusterIP. A host alias pins `kubernetes.default.svc` to the API Service IP, which tailscale's state-secret client needs. On the exit node, `dig +short argocd.chrislee.local` for a rewritten gateway host should return public addresses, not a `10.x` ClusterIP.
+
 ## Resources created
 
 | Resource | Name | Purpose |

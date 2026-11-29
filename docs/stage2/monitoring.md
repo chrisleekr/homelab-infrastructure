@@ -140,6 +140,9 @@ The stack values set `crds.enabled=false`. Do not enable it while the standalone
 
 - `kubernetes_namespace_v1.monitoring_namespace` - Dedicated namespace
 - `random_password.grafana_admin_password` - Grafana admin password
+- `kubernetes_secret_v1.grafana_admin` - Grafana admin credentials, read through `grafana.admin.existingSecret`
+- `kubernetes_secret_v1.alertmanager_credentials` - Slack and webhook tokens, mounted into Alertmanager
+- `kubernetes_secret_v1.prometheus_minio_tokens` - MinIO scrape tokens, mounted into Prometheus
 - `kubectl_manifest.prometheus_rules` - Custom PrometheusRules, one per `*.tftpl` under `prometheus-rules/`, including the Istio gateway alerts
 - `helm_release.prometheus_operator` - kube-prometheus-stack
 - `helm_release.blackbox_exporter` - Blackbox exporter, with one ServiceMonitor per probe target
@@ -247,7 +250,7 @@ Prometheus has no persistent volume (see `prometheus-stack-values.tftpl`), so pr
 ### Get Grafana Admin Password
 
 ```bash
-kubectl -n monitoring get secret kube-prometheus-stack-grafana -o jsonpath="{.data.admin-password}" | base64 -d
+kubectl -n monitoring get secret grafana-admin -o jsonpath="{.data.admin-password}" | base64 -d
 ```
 
 ## Helm Charts

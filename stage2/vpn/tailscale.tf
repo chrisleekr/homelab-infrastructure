@@ -18,6 +18,15 @@ resource "kubernetes_secret_v1" "tailscale_auth_key" {
   }
 }
 
+data "kubernetes_service_v1" "kubernetes_api" {
+  count = var.tailscale_enable ? 1 : 0
+
+  metadata {
+    name      = "kubernetes"
+    namespace = "default"
+  }
+}
+
 resource "kubernetes_role_v1" "tailscale" {
   count = var.tailscale_enable ? 1 : 0
 
@@ -103,6 +112,17 @@ resource "kubernetes_deployment_v1" "tailscale" {
       spec {
         service_account_name = kubernetes_service_account_v1.tailscale[0].metadata[0].name
 
+        # Exit-node clients resolve DNS through this pod. CoreDNS rewrites gateway hosts to an
+        # in-cluster ClusterIP that clients cannot reach, so use the node's resolver instead.
+        dns_policy = "Default"
+
+        # Without cluster DNS, tailscale's kubeclient (hard-coded https://kubernetes.default.svc)
+        # cannot reach the API server to read and write its state secret.
+        host_aliases {
+          ip        = data.kubernetes_service_v1.kubernetes_api[0].spec[0].cluster_ip
+          hostnames = ["kubernetes.default.svc"]
+        }
+
         init_container {
           image = "busybox:1.38.0"
           name  = "sysctler"
@@ -133,6 +153,13 @@ resource "kubernetes_deployment_v1" "tailscale" {
           env {
             name  = "TS_USERSPACE"
             value = "false"
+          }
+
+          # Unset, tailscaled defaults to iptables. Hosts without legacy iptables tables (Ubuntu 26.04)
+          # then fail router setup with no NAT, so exit-node traffic is dropped while the pod looks healthy.
+          env {
+            name  = "TS_DEBUG_FIREWALL_MODE"
+            value = "nftables"
           }
 
           env {

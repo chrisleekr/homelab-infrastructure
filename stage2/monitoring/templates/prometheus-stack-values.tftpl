@@ -23,6 +23,9 @@ crds:
 alertmanager:
   enabled: true
   alertmanagerSpec:
+    ## Tokens are read from /etc/alertmanager/secrets/<name>/, so none enters the Helm values.
+    secrets:
+    - ${alertmanager_secret}
     ## Chart default is resources: {}, so this runs unaccounted. Sized from actual usage on a
     ## small single-cluster install; re-derive before reusing elsewhere.
     resources:
@@ -96,11 +99,11 @@ alertmanager:
       webhook_configs:
       - url: ${jsonencode(alertmanager_webhook_url)}
         send_resolved: true
-%{ if alertmanager_webhook_token != "" ~}
+%{ if alertmanager_webhook_auth ~}
         http_config:
           authorization:
             type: Bearer
-            credentials: ${jsonencode(alertmanager_webhook_token)}
+            credentials_file: /etc/alertmanager/secrets/${alertmanager_secret}/webhook-token
 %{ endif ~}
 %{ else ~}
       slack_configs:
@@ -113,7 +116,7 @@ alertmanager:
         update_message: true
         http_config:
           authorization:
-            credentials: ${alertmanager_slack_credentials}
+            credentials_file: /etc/alertmanager/secrets/${alertmanager_secret}/slack-token
         color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
         title: '[{{ if eq .Status "firing" }}{{ .Alerts.Firing | len }} {{ end }} {{ if
           eq .Status "firing" }}Alerts{{ else }}{{ .Status | toUpper }}{{ end }}]'
@@ -145,7 +148,9 @@ alertmanager:
 grafana:
   enabled: true
   defaultDashboardsTimezone: Australia/Melbourne
-  adminPassword: ${grafana_admin_password}
+  ## A non-empty existingSecret makes the chart skip its own kube-prometheus-stack-grafana Secret.
+  admin:
+    existingSecret: ${grafana_admin_secret}
   ## Chart default is resources: {}, so this runs unaccounted. Sized from actual usage on a
   ## small single-cluster install; re-derive before reusing elsewhere.
   resources:
@@ -218,6 +223,9 @@ grafana:
 prometheus:
   enabled: true
   prometheusSpec:
+    ## Scrape tokens are read from /etc/prometheus/secrets/<name>/, so none enters the Helm values.
+    secrets:
+    - ${prometheus_minio_secret}
     ## The chart ships resources: {} so this runs unaccounted. Sized from actual usage on a small
     ## single-cluster install; re-derive before reusing elsewhere. Note there is no storageSpec
     ## below, so Prometheus runs on emptyDir and every redeploy resets its history regardless of
@@ -280,25 +288,29 @@ prometheus:
     # Note:
     #   curl http://minio.minio-tenant.svc.cluster.local/minio/v2/metrics/cluster
     - job_name: minio-job
-      bearer_token: ${minio_job_bearer_token}
+      authorization:
+        credentials_file: /etc/prometheus/secrets/${prometheus_minio_secret}/cluster
       metrics_path: /minio/v2/metrics/cluster
       scheme: http
       static_configs:
       - targets: [minio.minio-tenant.svc.cluster.local]
     - job_name: minio-job-node
-      bearer_token: ${minio_job_node_bearer_token}
+      authorization:
+        credentials_file: /etc/prometheus/secrets/${prometheus_minio_secret}/node
       metrics_path: /minio/v2/metrics/node
       scheme: http
       static_configs:
       - targets: [minio.minio-tenant.svc.cluster.local]
     - job_name: minio-job-bucket
-      bearer_token: ${minio_job_bucket_bearer_token}
+      authorization:
+        credentials_file: /etc/prometheus/secrets/${prometheus_minio_secret}/bucket
       metrics_path: /minio/v2/metrics/bucket
       scheme: http
       static_configs:
       - targets: [minio.minio-tenant.svc.cluster.local]
     - job_name: minio-job-resource
-      bearer_token: ${minio_job_resource_bearer_token}
+      authorization:
+        credentials_file: /etc/prometheus/secrets/${prometheus_minio_secret}/resource
       metrics_path: /minio/v2/metrics/resource
       scheme: http
       static_configs:

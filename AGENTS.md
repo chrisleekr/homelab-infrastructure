@@ -14,7 +14,7 @@ This document provides essential context for AI models interacting with this cod
 ## Common Patterns
 
 | Task | Location | Pattern |
-|------|----------|---------|
+| ------ | ---------- | --------- |
 | Add Terraform module | `stage2/<name>/` | Create `*.tf`, add to `main.tf` with dependencies |
 | Add stage0 cloud provider | `stage0/<provider>/` | Create `*.tf`, add an account map to `stage0/variables.tf`, add a `module` block to `stage0/main.tf` per account, add `docs/stage0/<provider>.md` |
 | Add Helm chart | Module's `.tf` | Use `helm_release` resource with version pinning and `max_history = 3` |
@@ -32,7 +32,7 @@ This document provides essential context for AI models interacting with this cod
 
 - **Terraform**: snake_case for resources/variables
 - **Templates**: `.j2` (Ansible Jinja2), `.tftpl` (Terraform)
-- **Domains**: `service.domain.local` pattern
+- **Domains**: `service.chrislee.local` in every tracked file (code, defaults, docs, examples, comments). Never commit a real homelab domain or home IP; public upstream URLs (GitHub, chart repos, vendor docs) are fine.
 - **Resources**: Use consistent prefixes (e.g., `gitlab_`, `prometheus_`, `minio_`)
 - **Files**: kebab-case for playbooks, snake_case for variables
 
@@ -52,7 +52,7 @@ Default to terse. Comments and docs explain WHY; the code already shows WHAT. Pr
 ## Version Sources of Truth
 
 | Type | Location |
-|------|----------|
+| ------ | ---------- |
 | Container tools (kubectl, helm, terraform) | `Dockerfile` ARG statements |
 | Kubernetes components (kubeadm, containerd, cilium) | `stage1/inventories/inventory.yml` |
 | Helm chart versions | Individual `helm_release` resources in `stage2/*/` |
