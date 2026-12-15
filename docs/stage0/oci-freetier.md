@@ -401,7 +401,7 @@ Egress is left wide open on purpose. A Kubernetes node needs registries, apt and
 | Volume encryption | OCI encrypts block volumes at rest with Oracle-managed keys by default. Customer-managed keys need Vault, which is not free tier |
 | Auth key handling | Kept out of argv and out of the cloud-init log. The file on tmpfs is deleted whether the join worked or not, but the copy inside `user_data` is readable from IMDS for the life of the instance, per the row above. Mechanism in [How cloud-init builds the node](#how-cloud-init-builds-the-node) |
 | Tailscale install | The signed apt repository, not `install.sh` piped to a shell, matching how stage 1's `tailscale_node` role installs it |
-| Image pinning | `source_id` is updatable for Linux images, so an unpinned image would let a newer Canonical publish replace the boot volume of an already-joined node in place. `ignore_changes` blocks that; re-image deliberately with `tofu apply -replace=...`, which shows the destroy and create in the plan first |
+| Image pinning | `source_id` is updatable for Linux images, so an unpinned image would let a newer Canonical publish replace the boot volume of an already-joined node in place. `ignore_changes` blocks that; re-image deliberately with `tofu apply -replace=...`, which shows the destroy and create in the plan first, then run `task stage0:opentofu:backup` |
 
 !!! warning "One auth key is shared by every node in an apply"
 

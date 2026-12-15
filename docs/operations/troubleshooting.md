@@ -140,11 +140,12 @@ If Helm reports the release as deployed but the CRD remains missing and the norm
 tofu -chdir=stage2 state show module.kubernetes.helm_release.prometheus_operator_crds
 ```
 
-If the state lookup succeeds, preview and apply an explicit replacement of only the CRD release:
+If the state lookup succeeds, preview and apply an explicit replacement of only the CRD release. A direct `tofu apply` skips the state backup, so run the last command even if the apply fails:
 
 ```bash
 tofu -chdir=stage2 plan -replace=module.kubernetes.helm_release.prometheus_operator_crds
 tofu -chdir=stage2 apply -replace=module.kubernetes.helm_release.prometheus_operator_crds
+task stage2:opentofu:backup
 ```
 
 The release retains surviving CRDs through `helm.sh/resource-policy=keep` and adopts them again through `take_ownership=true`. Do not delete a Prometheus Operator CRD to repair this error because deleting a CRD also deletes every custom resource stored under it.

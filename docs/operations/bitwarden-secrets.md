@@ -107,7 +107,7 @@ bws secret create TF_VAR_prometheus_grafana_domain "grafana.chrislee.local" "$BW
 | `AWS_ENDPOINT_URL_S3` | 🔑 | Object storage provider | State backend endpoint |
 | `AWS_ACCESS_KEY_ID` | 🔑 | Object storage provider, limited to the state bucket | State backend credential |
 | `AWS_SECRET_ACCESS_KEY` | 🔑 | Same access key | State backend credential |
-| `TF_VAR_state_passphrase` | 🔑 | Generate a random one | State encryption. See [State backend](state-backend.md) before changing it |
+| `TF_VAR_state_passphrase` | 🔑 | Generate a random one, at least 32 characters | State encryption. See [State backend](state-backend.md) before changing it |
 | `host_machine_architecture` | | `amd64` (or `arm64`) | Build/target architecture |
 | `domain_host` | | `chrislee.local` | Base domain all service hostnames derive from |
 

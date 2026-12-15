@@ -157,7 +157,8 @@ A megabyte should move in about a second. If it hangs, the path is black-holing 
 kubectl drain oci-worker-01 --ignore-daemonsets --delete-emptydir-data
 kubectl delete node oci-worker-01
 task stage0:opentofu:init
-cd stage0 && tofu destroy
+tofu -chdir=stage0 destroy
+task stage0:opentofu:backup   # also after a failed destroy
 ```
 
 Then remove the node's object from `worker_hosts_json` and **delete the device from the Tailscale admin console**. Destroying the instance leaves the device record behind, and a stale record holds the MagicDNS name, so re-provisioning under the same name would get a `-1` suffix instead.

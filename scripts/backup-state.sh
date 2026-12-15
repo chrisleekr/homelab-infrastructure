@@ -15,13 +15,14 @@ fi
 : "${AWS_ENDPOINT_URL_S3:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
 
 BUCKET_URL="${AWS_ENDPOINT_URL_S3%/}/homelab-tfstate"
-NAME="${STAGE}/$(date -u '+%Y%m%dT%H%M%SZ').tfstate"
+NAME="${STAGE}/$(date -u '+%Y%m%dT%H%M%SZ')-$$.tfstate"
 LOCAL="${HOME}/tfstate-backup/${NAME}"
 
 # Credentials go through stdin, because command-line arguments are visible in the process list.
+# Bounded, because Task waits for a deferred backup and a stalled transfer would hang the apply.
 s3() {
   printf 'user = "%s:%s"\n' "${AWS_ACCESS_KEY_ID}" "${AWS_SECRET_ACCESS_KEY}" |
-    curl --config - --fail --silent --show-error --aws-sigv4 "aws:amz:auto:s3" "$@"
+    curl --config - --fail --silent --show-error --connect-timeout 10 --max-time 300 --aws-sigv4 "aws:amz:auto:s3" "$@"
 }
 
 umask 077
