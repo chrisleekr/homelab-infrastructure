@@ -266,7 +266,7 @@ Navigate to `https://argocd.chrislee.local` and authenticate through Auth0.
 | Repository | <https://argoproj.github.io/argo-helm> |
 | Chart | `argo-cd` |
 | Version | `10.20.12` |
-| App Version | `v3.6.4` |
+| App Version | `v3.6.6` |
 
 ## Application Example
 
