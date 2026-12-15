@@ -33,7 +33,7 @@ variable "litellm_ui_paths" {
     # the proxy config and /public/* the model, agent, mcp and skill hubs, so both disclose which
     # providers hold keys here. No OpenAI-SDK client requests either. /health/* stays ungated for
     # probes and external monitoring.
-    # Ref: https://github.com/BerriAI/litellm/blob/v1.110.4/litellm/proxy/_types.py
+    # Ref: https://github.com/BerriAI/litellm/blob/v1.113.5/litellm/proxy/_types.py
     "/config/yaml", "/public",
   ]
 
@@ -46,22 +46,16 @@ variable "litellm_ui_paths" {
   }
 }
 
-variable "litellm_chart_version" {
-  description = "litellm-helm chart version. The chart version tracks appVersion, so bump it together with litellm_image_tag. Reference: https://github.com/BerriAI/litellm/tree/main/deploy/charts/litellm-helm"
-  type        = string
-  default     = "1.110.4"
-}
-
 variable "litellm_image_tag" {
-  description = "Tag for ghcr.io/berriai/litellm-database. No 'v' prefix: the chart's own default is the bare appVersion"
+  description = "Tag for ghcr.io/berriai/litellm. Must match the tag the vendored chart in vendor/litellm was copied from"
   type        = string
-  default     = "1.110.4"
+  default     = "1.113.5"
 }
 
 variable "litellm_postgres_image_tag" {
   description = "Tag for the upstream postgres image backing LiteLLM. Must be an -alpine tag: the StatefulSet sets fs_group = 70, which is the alpine postgres gid (the Debian variant uses 999)"
   type        = string
-  default     = "18.7-alpine"
+  default     = "19.0-alpine"
 
   validation {
     condition     = var.litellm_postgres_image_tag != "latest" && endswith(var.litellm_postgres_image_tag, "-alpine")

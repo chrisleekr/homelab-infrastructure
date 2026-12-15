@@ -126,7 +126,7 @@ EM_DASH = chr(0x2014)
 
 # Check E walks the whole tree, so it needs to know what is not source.
 # Matched against any path segment: generated or vendored wherever they appear.
-SKIP_DIR_NAMES = frozenset({".git", ".terraform", "__pycache__", "node_modules", ".ruff_cache"})
+SKIP_DIR_NAMES = frozenset({".git", ".terraform", "__pycache__", "node_modules", ".ruff_cache", "vendor"})
 # Matched against the first segment only. `container/` at the root is the
 # gitignored bind-mount target; `scripts/container/` is real source and must not
 # be caught by a name-based rule.

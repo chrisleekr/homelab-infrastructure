@@ -46,7 +46,7 @@ Default to terse. Comments and docs explain WHY; the code already shows WHAT. Pr
 - **No changelogs in docs.** Docs describe current state. Rename a variable and just rewrite the table; git history is the changelog.
 - **Variable descriptions are one or two sentences.** Longer rationale goes in a comment above the block.
 - **Skip caveats about caveats.** If a cited doc needs walking back, cite a better source instead.
-- **No em dashes, U+2014.** In any tracked text file: prose, Mermaid labels, `mkdocs.yml` nav titles, and `.tf` / `.yml` / `.sh` comments. Use a comma, colon, full stop or parentheses. `scripts/check-docs.py` enforces it and names the file, line and column.
+- **No em dashes, U+2014.** In any tracked text file: prose, Mermaid labels, `mkdocs.yml` nav titles, and `.tf` / `.yml` / `.sh` comments. Use a comma, colon, full stop or parentheses. `scripts/check-docs.py` enforces it and names the file, line and column. Upstream copies under `vendor/` are exempt, because they stay byte-identical.
 - **Never hard wrap Markdown.** One line per paragraph, list item and quoted line, however long it runs. Wrapping is the reader's editor setting; a reflowed paragraph buries the real edit in a block of changed lines. `scripts/check-docs.py` enforces it and names the continuation line.
 
 ## Version Sources of Truth

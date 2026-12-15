@@ -13,12 +13,9 @@ resource "kubernetes_namespace_v1" "litellm" {
   }
 }
 
-# The chart sets serviceAccount.create = false, so both the proxy Deployment and the Prisma
-# migrations Job render `serviceAccountName: default`. Neither
-# calls the Kubernetes API, and the proxy holds every upstream provider key, so keep an API token
-# out of them. Patching the namespace default is the only lever here: the chart's pod spec sets no
-# automountServiceAccountToken, and the ServiceAccount setting governs when the pod spec is silent.
-# The Postgres pod sets the same field directly on its own pod spec (see postgres.tf).
+# The proxy holds every upstream provider key and no pod here calls the Kubernetes API, so keep an
+# API token out of all of them. The proxy, the migrations Job and Postgres each turn it off on their
+# own pod spec. This covers any pod in the namespace that does not set the field.
 resource "kubernetes_default_service_account_v1" "litellm" {
   count = var.litellm_enable ? 1 : 0
 
