@@ -87,8 +87,8 @@ Then apply from `stage2`. Per-application image configuration is **not** set her
 | --- | --- |
 | Repository | `https://argoproj.github.io/argo-helm` |
 | Chart | `argocd-image-updater` |
-| Version | `1.5.0` |
-| App Version | `v1.5.0` |
+| Version | `1.5.3` |
+| App Version | `v1.5.1` |
 
 `crds.keep` is enabled, so `tofu destroy` leaves the `ImageUpdater` CRD in the cluster. Remove it by hand if a full teardown is wanted.
 

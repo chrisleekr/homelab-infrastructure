@@ -1,4 +1,4 @@
-# Alerts for the CloudNativePG-managed PostgreSQL backing GitLab.
+# Alerts for the CloudNativePG-managed PostgreSQL clusters (GitLab and others).
 #
 # Metric names are CNPG's, not postgres_exporter's: the bundled bitnami PostgreSQL chart and its
 # exporter were removed in GitLab chart 10.0. CNPG's instance manager exports a smaller default
@@ -296,3 +296,13 @@ spec:
           annotations:
             summary: PostgreSQL long running transaction (database {{ $labels.datname }})
             description: "Transaction open over an hour; blocks vacuum and holds back the XID horizon\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+
+        # KubePersistentVolumeFillingUp needs hours of history or under 3% free, too late for a small volume. The selector matches CNPG claims (<cluster>-<n>) for clusters named *-pg.
+        - alert: CnpgPostgresqlVolumeLowSpace
+          expr: 'kubelet_volume_stats_available_bytes{persistentvolumeclaim=~".+-pg-[0-9]+"} / kubelet_volume_stats_capacity_bytes{persistentvolumeclaim=~".+-pg-[0-9]+"} < 0.25'
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: PostgreSQL volume low on space (claim {{ $labels.persistentvolumeclaim }})
+            description: "Under 25% free\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"

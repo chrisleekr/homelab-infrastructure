@@ -69,7 +69,7 @@ resource "helm_release" "longhorn" {
   # Longhorn refuses to skip a minor (preUpgradeChecker.upgradeVersionCheck). The previous pin was
   # 1.11.3 and the live cluster stepped through 1.12.1 by hand, so a cluster still on 1.11.x must
   # apply 1.12.1 before this pin, and 1.13.x before 1.14. 1.13 needs Kubernetes 1.34+.
-  version = "1.13.0"
+  version = "1.13.1"
   wait    = true
   timeout = 300
 

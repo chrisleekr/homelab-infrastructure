@@ -42,7 +42,7 @@ Exit-node clients resolve DNS through the pod, so it runs with `dnsPolicy: Defau
 | `kubernetes_service_account_v1.tailscale` | `tailscale-sa` | Identity for the state secret writes |
 | `kubernetes_role_v1.tailscale` | `tailscale` | `create` on secrets, plus `get`, `update`, `patch` on `tailscale-secret` |
 | `kubernetes_role_binding_v1.tailscale` | `tailscale` | Binds the two |
-| `kubernetes_deployment_v1.tailscale` | `tailscale` | Single replica, `tailscale/tailscale:v1.104.7` |
+| `kubernetes_deployment_v1.tailscale` | `tailscale` | Single replica, `tailscale/tailscale:v1.106.6` |
 
 The `vpn` namespace is created unconditionally in `stage2/vpn/namespace.tf` and carries `prevent_destroy = true`, so it survives even with both backends off.
 
