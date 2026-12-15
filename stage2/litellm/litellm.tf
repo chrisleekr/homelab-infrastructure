@@ -1,9 +1,6 @@
-# LiteLLM proxy. Upstream retired the published litellm-helm chart in v1.111.0 and ships its
-# replacement only in the source tree, so vendor/litellm is a byte-identical copy of
-# litellm/deploy/helm/litellm (Chart.yaml, values.yaml, values.schema.json, templates/) at the tag
-# that litellm_image_tag names. Re-copy it from that tag on every image bump. The chart version stays
-# 1.0.0 across tags, so the image tag in the values is what makes Terraform roll a new revision.
-# Reference: https://github.com/BerriAI/litellm/tree/main/litellm/deploy/helm/litellm
+# LiteLLM proxy. The chart is a local path because upstream no longer publishes it, see "Vendored
+# chart" in docs/stage2/litellm.md for its source and how to refresh it. The chart version stays
+# 1.0.0 across upstream tags, so the image tag in the values is what rolls a new revision.
 resource "helm_release" "litellm" {
   count = var.litellm_enable ? 1 : 0
 

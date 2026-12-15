@@ -21,7 +21,7 @@ Disabled by default. Set `litellm_enable = true` (or `TF_VAR_litellm_enable`) to
 
 ## Design notes
 
-**Module-owned Postgres.** The chart ships no database. `database.writer.passwordSecret` points it at `litellm-db`, so both the Deployment and the Prisma migrations Job read the credentials via `secretKeyRef` and the password never enters the Helm release secret or Terraform state.
+**Module-owned Postgres.** The chart ships no database. `database.writer.passwordSecret` points it at `litellm-db`, so both the Deployment and the Prisma migrations Job read the credentials via `secretKeyRef` and the password never enters the Helm release secret.
 
 **Vendored chart.** Upstream retired the published `litellm-helm` chart in v1.111.0 and ships its replacement only in the source tree at `litellm/deploy/helm/litellm`. `stage2/litellm/vendor/litellm` is a byte-identical copy of its `Chart.yaml`, `values.yaml`, `values.schema.json` and `templates/` at the tag `litellm_image_tag` names. The `vendor/` segment exempts it from the repository's text gates.
 
@@ -135,4 +135,4 @@ curl -sS https://$DOMAIN/v1/models -H "Authorization: Bearer $MASTER_KEY"
   Stop at the first command that fails. The old data stays in `pgdata-<old>` on the same volume. To go back, stop the StatefulSet the same way, rename `pgdata` away and `pgdata-<old>` back to `pgdata`, then start it on the old image tag. Delete `pgdata-<old>` and the dump once the proxy works.
 
 - **TLS on a `.local` domain never issues.** `letsencrypt-gateway` solves DNS-01 through Cloudflare, which holds no zone for `litellm.chrislee.local`. Certificates only issue once a real public domain is set. This is the repo-wide pattern, not specific to this module.
-- **Chart and image versions move together.** On every `litellm_image_tag` bump, re-copy `stage2/litellm/vendor/litellm` from the same upstream tag. The chart version stays `1.0.0` across tags, so a re-copy alone does not roll a new Helm revision.
+- **Chart and image versions move together.** On every `litellm_image_tag` bump, re-copy `stage2/litellm/vendor/litellm` from the same upstream tag. The chart version stays `1.0.0` across tags, so a re-copy alone does not roll a new Helm revision. A `TF_VAR_litellm_image_tag` stored in Bitwarden overrides the new default, so remove it or raise it in the same change: the chart calls image commands that an older image may not have, and then the migrations Job fails.
