@@ -865,7 +865,7 @@ variable "litellm_image_tag" {
 }
 
 variable "litellm_postgres_image_tag" {
-  description = "Tag for the upstream postgres image backing LiteLLM. Must be an -alpine tag: the StatefulSet sets fs_group = 70, which is the alpine postgres gid"
+  description = "Tag for the upstream postgres image backing LiteLLM. Must be an -alpine tag: the StatefulSet sets fs_group = 70, which is the alpine postgres gid. A new major version needs a dump and restore first, see docs/stage2/litellm.md"
   type        = string
   default     = "19.0-alpine"
 

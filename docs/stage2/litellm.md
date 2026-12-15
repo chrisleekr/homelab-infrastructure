@@ -113,5 +113,26 @@ curl -sS https://$DOMAIN/v1/models -H "Authorization: Bearer $MASTER_KEY"
     psql -U litellm -d litellm -c "ALTER USER litellm WITH PASSWORD '<new>';"
   ```
 
+- **A new Postgres major version does not start on the old data.** The server exits with `database files are incompatible with server`. Before applying a `litellm_postgres_image_tag` with a new major version, dump the database and restore it into the new version. Replace `<old>` with the current major version and `<tag>` with the new image tag:
+
+  ```bash
+  kubectl -n litellm scale deployment litellm --replicas=0   # wait until its pod is gone, so the dump misses no writes
+  kubectl -n litellm exec litellm-postgres-0 -- pg_dump -U litellm -d litellm -Fc > ~/litellm.dump
+
+  # Postgres writes to its data directory while it shuts down, so rename the directory only once the pod is gone.
+  kubectl -n litellm scale statefulset litellm-postgres --replicas=0
+  kubectl -n litellm wait --for=delete pod/litellm-postgres-0 --timeout=180s
+  kubectl -n litellm run pgdata-rename --rm -i --restart=Never --image=postgres:<tag> --overrides='{"spec":{"containers":[{"name":"pgdata-rename","image":"postgres:<tag>","command":["mv","/data/pgdata","/data/pgdata-<old>"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}],"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"data-litellm-postgres-0"}}]}}'
+
+  kubectl -n litellm set image statefulset/litellm-postgres postgres=postgres:<tag>
+  kubectl -n litellm scale statefulset litellm-postgres --replicas=1
+  kubectl -n litellm rollout status statefulset/litellm-postgres
+  kubectl -n litellm exec -i litellm-postgres-0 -- pg_restore -U litellm -d litellm --exit-on-error < ~/litellm.dump
+  task stage2:opentofu:apply
+  kubectl -n litellm scale deployment litellm --replicas=1   # or your litellm_replicas
+  ```
+
+  Stop at the first command that fails. The old data stays in `pgdata-<old>` on the same volume. To go back, stop the StatefulSet the same way, rename `pgdata` away and `pgdata-<old>` back to `pgdata`, then start it on the old image tag. Delete `pgdata-<old>` and the dump once the proxy works.
+
 - **TLS on a `.local` domain never issues.** `letsencrypt-gateway` solves DNS-01 through Cloudflare, which holds no zone for `litellm.chrislee.local`. Certificates only issue once a real public domain is set. This is the repo-wide pattern, not specific to this module.
 - **Chart and image versions move together.** On every `litellm_image_tag` bump, re-copy `stage2/litellm/vendor/litellm` from the same upstream tag. The chart version stays `1.0.0` across tags, so a re-copy alone does not roll a new Helm revision.

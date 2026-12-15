@@ -8,7 +8,7 @@
 # hatch, but only evaluate when count = 1, so they are what makes a value mandatory once the module
 # is actually enabled.
 
-# Chart injects this as env PROXY_MASTER_KEY via masterkeySecretName / masterkeySecretKey.
+# Chart injects this as env LITELLM_MASTER_KEY and PROXY_MASTER_KEY via masterKey.secretName / masterKey.secretKey.
 resource "kubernetes_secret_v1" "masterkey" {
   count = var.litellm_enable ? 1 : 0
 

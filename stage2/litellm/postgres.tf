@@ -1,15 +1,13 @@
 # Module-owned PostgreSQL.
 #
-# The chart's db.deployStandalone path is deliberately not used: it generates its own credentials
-# Secret from plaintext Helm values, which would put the password into the Helm release secret and
-# into Terraform state. Bitnami's postgresql image is also 404 on Docker Hub since the Aug-2025
-# catalog migration. Upstream postgres:<tag>-alpine is actively patched and takes its credentials
-# from the module-owned litellm-db Secret.
+# The chart ships no database. Upstream postgres:<tag>-alpine is actively patched and takes its
+# credentials from the module-owned litellm-db Secret, so the password stays out of the Helm release
+# secret. Bitnami's postgresql image is 404 on Docker Hub since the Aug-2025 catalog migration.
 
 # Two Services on purpose.
 #
 # This one is what clients connect to: a normal ClusterIP, so the LiteLLM Deployment and the
-# migrations Job resolve a stable virtual IP. It is the name handed to the chart as db.endpoint.
+# migrations Job resolve a stable virtual IP. It is the name handed to the chart as database.writer.host.
 resource "kubernetes_service_v1" "postgres" {
   count = var.litellm_enable ? 1 : 0
 
