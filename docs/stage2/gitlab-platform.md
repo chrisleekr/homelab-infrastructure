@@ -253,7 +253,7 @@ TF_VAR_gitlab_auth0_client_secret="your-client-secret"
 ### 3. Deploy
 
 ```bash
-task stage2:terraform:apply
+task stage2:opentofu:apply
 ```
 
 ### 4. Get Root Password
@@ -275,7 +275,7 @@ Navigate to `https://gitlab.chrislee.local`
 2. Create a new instance runner
 3. Copy the authentication token
 4. Set `TF_VAR_gitlab_runner_authentication_token`
-5. Run `task stage2:terraform:apply`
+5. Run `task stage2:opentofu:apply`
 
 ## Helm Chart
 

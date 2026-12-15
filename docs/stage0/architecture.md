@@ -47,7 +47,7 @@ A cloud machine is exposed from the instant it exists, and nothing can reach it 
 
 ## The account model
 
-The unit of isolation is a **cloud account**. The unit of provisioning is a **node**, one entry in that account's `nodes` map. A single Terraform Cloud workspace, `homelab-stage0`, holds every account, so one `task stage0:terraform:apply` provisions all of them into one state.
+The unit of isolation is a **cloud account**. The unit of provisioning is a **node**, one entry in that account's `nodes` map. A single state holds every account, so one `task stage0:opentofu:apply` provisions all of them into one state.
 
 ```mermaid
 flowchart TB
@@ -69,7 +69,7 @@ flowchart TB
     classDef optional stroke-dasharray:5 3
 ```
 
-The workspace name carries no provider and no account, matching `homelab-stage2`. Everything account-specific lives in the configuration instead, wired by hand in two blocks:
+The state is not tied to a provider or an account. Everything account-specific lives in the configuration instead, wired by hand in two blocks:
 
 | Block | File | Name |
 |---|---|---|
@@ -86,14 +86,14 @@ Terraform forbids it. Per [HashiCorp's module development docs](https://develope
 
 > Since the association between resources and provider configurations is static, module calls using `for_each` or `count` cannot pass different provider configurations to different instances. If you need different instances of your module to use different provider configurations then you must use a separate module block for each distinct set of provider configurations.
 
-So the number of accounts is fixed at write time whatever the design, and the only real choice is where the repetition lives. Three short blocks per account in one root is the cheaper end of that trade: it keeps one workspace, one state and one apply. A workspace per account would make a new account data-only, at the cost of an apply each and a workspace name that has to match a JSON key exactly.
+So the number of accounts is fixed at write time whatever the design, and the only real choice is where the repetition lives. Three short blocks per account in one root is the cheaper end of that trade: it keeps one state and one apply. A state per account would make a new account data-only, at the cost of an apply each and a state key that has to match a JSON key exactly.
 
 ## Handing the node to Stage 1
 
 Terraform emits a ready-made `worker_hosts_json` entry per node, with one field missing:
 
 ```bash
-task stage0:terraform:output
+task stage0:opentofu:output
 ```
 
 `node_ip` is deliberately absent, because **Terraform does not know the tailnet address**. Tailscale assigns the `100.x` address when cloud-init runs `tailscale up`, which is after the instance resource has already returned. Read it from `tailscale status` and fill it in. That is the one manual step in the handoff.
@@ -123,7 +123,7 @@ Contributor territory. Adding a second provider is these wiring points:
 | Provider config | `stage0/providers.tf`: a `required_providers` entry and an aliased provider block reading the `account1` key of the new maps |
 | Dispatch | One `module "aws_freetier_account1"` block in `stage0/main.tf`, gated on the new map holding an `account1`, and passing its alias in `providers` |
 | Required account | `stage0/variables.tf`: `stage0_oci_accounts` has no default and validates that `account1` exists, so an AWS-only checkout would fail every plan. Making OCI optional again means both maps defaulting to `{}` and a guard demanding at least one of them |
-| Root outputs | `stage0/outputs.tf` reads `module.oci_freetier_account1` only, so the new provider's nodes would silently never reach `task stage0:terraform:output` |
+| Root outputs | `stage0/outputs.tf` reads `module.oci_freetier_account1` only, so the new provider's nodes would silently never reach `task stage0:opentofu:output` |
 | Docs | `docs/stage0/<provider>.md`, or `scripts/check-docs.py` fails the build |
 
 Accounts are held in one map **per provider**, not a single provider-agnostic map. Almost nothing in an account entry is portable: `tenancy_ocid` / `user_ocid` / `fingerprint` are the OCI API-key signing triple, and `nodes` carries `VM.Standard.A1.Flex` shape config where AWS would carry an instance type. Only `region` is genuinely shared. Since `map(object)` is a closed type, one shared map would become a union of every provider's fields with `optional()` on all of them, at which point the type checking stops meaning anything.

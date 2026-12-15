@@ -75,7 +75,7 @@ No host pins an interpreter: `stage1/ansible.cfg` sets `interpreter_python = aut
 
 Unset or `[]` leaves the cluster single-node.
 
-For a cloud worker, `task stage0:terraform:output` emits the object ready to paste, with `snapd_purge`, the taint and the labels already set. Only `node_ip` has to be filled in by hand, because Terraform does not know the tailnet address. See [Oracle free tier worker](../operations/oracle-free-tier-worker.md).
+For a cloud worker, `task stage0:opentofu:output` emits the object ready to paste, with `snapd_purge`, the taint and the labels already set. Only `node_ip` has to be filled in by hand, because Terraform does not know the tailnet address. See [Oracle free tier worker](../operations/oracle-free-tier-worker.md).
 
 `tailscale_hostname_suffix` is absent from that object on purpose. A cloud worker is already on the tailnet from its own cloud-init, so the `tailscale_node` role skips its join block entirely and never reaches the suffix check. It is needed only if such a node is later logged out, and re-joining through the role runs `tailscale up --reset`, which drops the `--accept-routes` a cloud node depends on.
 

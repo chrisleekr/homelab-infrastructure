@@ -118,54 +118,76 @@ tasks:
         --exit-code 1
         chrisleekr/homelab-infrastructure:latest
 
-  # One workspace holds every cloud account, matching stage2. Accounts are selected in
-  # code, one provider alias and module block each, so a single apply covers all of them.
-  stage0:terraform:init:
-    desc: Initialize stage0 and select the workspace
-    dir: stage0
-    cmds:
-      - terraform init
-      - terraform workspace select homelab-stage0
+  # Checked before OpenTofu runs: it prompts for a missing passphrase, and whatever is typed there
+  # would encrypt the state. Presence only, never the values.
+  state:env:
+    internal: true
+    silent: true
+    preconditions:
+      - sh: test -n "$AWS_ENDPOINT_URL_S3" && test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY"
+        msg: "State backend secrets are not loaded. Run this in the container shell, see docs/operations/state-backend.md"
+      - sh: test "${#TF_VAR_state_passphrase}" -ge 32
+        msg: "TF_VAR_state_passphrase is missing or shorter than 32 characters, see docs/operations/state-backend.md"
 
-  stage0:terraform:init:upgrade:
-    desc: Upgrade Terraform providers to latest versions satisfying constraints. Run in root and all child modules.
+  # One state holds every cloud account, matching stage2. Accounts are selected in
+  # code, one provider alias and module block each, so a single apply covers all of them.
+  stage0:opentofu:init:
+    desc: Initialize stage0
+    dir: stage0
+    deps: [state:env]
     cmds:
-      - cd stage0 && terraform init -upgrade
+      - tofu init
+
+  stage0:opentofu:init:upgrade:
+    desc: Upgrade OpenTofu providers to latest versions satisfying constraints. Run in root and all child modules.
+    deps: [state:env]
+    cmds:
+      - cd stage0 && tofu init -upgrade
       - |
         for dir in stage0/*/; do
           if [ -f "${dir}provider.tf" ]; then
             echo "Upgrading providers in ${dir}..."
-            (cd "${dir}" && terraform init -upgrade -backend=false)
+            (cd "${dir}" && tofu init -upgrade -backend=false)
           fi
         done
 
-  stage0:terraform:plan:
+  stage0:opentofu:plan:
     desc: Plan the cloud provisioning
     dir: stage0
-    deps: [stage0:terraform:init]
+    deps: [stage0:opentofu:init]
     cmds:
-      - terraform plan
+      - tofu plan
 
-  stage0:terraform:apply:
+  stage0:opentofu:apply:
     desc: Apply the cloud provisioning
     dir: stage0
-    deps: [stage0:terraform:init]
+    deps: [stage0:opentofu:init]
     cmds:
-      - terraform apply
+      # Deferred so a failed apply, which can still change state, is backed up too.
+      - defer: ../scripts/backup-state.sh stage0
+      - tofu apply
 
-  stage0:terraform:apply:retry:
+  stage0:opentofu:apply:retry:
     desc: Apply, retrying while Oracle reports out of host capacity. Always Free A1 capacity is frequently unavailable.
+    deps: [state:env]
     cmds:
-      - ./scripts/oci-apply-retry.sh homelab-stage0
+      - defer: ./scripts/backup-state.sh stage0
+      - ./scripts/oci-apply-retry.sh
 
-  stage0:terraform:output:
+  stage0:opentofu:backup:
+    desc: Keep an encrypted copy of the stage0 state
+    deps: [state:env]
+    cmds:
+      - ./scripts/backup-state.sh stage0
+
+  stage0:opentofu:output:
     desc: Print the worker_hosts_json entries to paste into Bitwarden
     dir: stage0
-    deps: [stage0:terraform:init]
+    deps: [stage0:opentofu:init]
     cmds:
-      - terraform output -json worker_hosts_json_entries
+      - tofu output -json worker_hosts_json_entries
 
-  stage0:terraform:init:lock:
+  stage0:opentofu:init:lock:
     desc: Regenerate stage0 provider lock files with multi-platform hashes. Run inside Docker container
     vars:
       # Three platforms, not two: darwin_arm64 for the host, linux_amd64 for CI runners,
@@ -179,17 +201,17 @@ tasks:
       - find stage0 -mindepth 1 -maxdepth 2 -name ".terraform" -type d -exec rm -rf {} +
       # The root lock must cover the child module's requirements too, so the module tree
       # has to be installed before locking. `providers lock` does not install modules.
-      - cd stage0 && terraform init -backend=false && terraform providers lock {{.PLATFORMS}}
+      - cd stage0 && tofu init -backend=false && tofu providers lock {{.PLATFORMS}}
       - |
         for dir in stage0/*/; do
           if [ -f "${dir}provider.tf" ]; then
             echo "Locking providers in ${dir}..."
-            (cd "${dir}" && terraform providers lock {{.PLATFORMS}})
+            (cd "${dir}" && tofu providers lock {{.PLATFORMS}})
           fi
         done
 
   stage0:test:
-    desc: Exercise the OCI capacity retry loop against stubbed terraform and oci binaries. No cloud account, no network.
+    desc: Exercise the OCI capacity retry loop against stubbed tofu and oci binaries. No cloud account, no network.
     cmds:
       - bash scripts/tests/test-oci-apply-retry.sh
 
@@ -228,60 +250,74 @@ tasks:
     cmds:
       - ansible-playbook --ask-become-pass -i "inventories/inventory.yml" site.yml --limit 'localhost:agent' --skip-tags post_setup
 
-  stage2:terraform:init:
-    desc: Initialize Terraform
+  stage2:opentofu:init:
+    desc: Initialize stage2
     dir: stage2
+    deps: [state:env]
     cmds:
-      - terraform init
-      - terraform workspace select homelab-stage2
+      - tofu init
 
-  stage2:terraform:init:upgrade:
-    desc: Upgrade Terraform providers to latest versions satisfying constraints. Run in root and all child modules.
+  stage2:opentofu:init:upgrade:
+    desc: Upgrade OpenTofu providers to latest versions satisfying constraints. Run in root and all child modules.
+    deps: [state:env]
     cmds:
-      - cd stage2 && terraform init -upgrade
+      - cd stage2 && tofu init -upgrade
       - |
         for dir in stage2/*/; do
           if [ -f "${dir}provider.tf" ]; then
             echo "Upgrading providers in ${dir}..."
-            (cd "${dir}" && terraform init -upgrade -backend=false)
+            (cd "${dir}" && tofu init -upgrade -backend=false)
           fi
         done
 
-  stage2:terraform:init:lock:
+  stage2:opentofu:init:lock:
     desc: Regenerate all provider lock files with multi-platform hashes. Run inside Docker container
+    vars:
+      PLATFORMS: -platform=darwin_arm64 -platform=linux_amd64 -platform=linux_arm64
     cmds:
       # Remove darwin-built provider caches from child modules. They cannot be used inside linux_amd64 Docker container.
       # Per HashiCorp Discuss: https://discuss.hashicorp.com/t/trying-to-run-terraform-validate-with-tf-plugin-cache-dir-set/64632
       - find stage2 -mindepth 2 -maxdepth 2 -name ".terraform" -type d -exec rm -rf {} +
-      # Lock root module (darwin_arm64 + linux_amd64 so both macOS and Docker CI work)
-      # Per HashiCorp docs: https://developer.hashicorp.com/terraform/cli/commands/providers/lock
-      - cd stage2 && terraform providers lock -platform=darwin_arm64 -platform=linux_amd64
+      # Same three platforms as stage0, for the reason given there.
+      # https://opentofu.org/docs/cli/commands/providers/lock/
+      - cd stage2 && tofu providers lock {{.PLATFORMS}}
       # Lock each child module that declares its own providers.
-      # terraform init -upgrade is required first to resolve any stale lock file versions
+      # tofu init -upgrade is required first to resolve any stale lock file versions
       # that no longer satisfy current version constraints in provider.tf.
-      # Ref: https://developer.hashicorp.com/terraform/cli/commands/init#upgrade
+      # https://opentofu.org/docs/cli/commands/init/
       - |
         for dir in stage2/*/; do
           if [ -f "${dir}provider.tf" ]; then
             echo "Locking providers in ${dir}..."
-            (cd "${dir}" && terraform providers lock -platform=darwin_arm64 -platform=linux_amd64)
+            (cd "${dir}" && tofu providers lock {{.PLATFORMS}})
           fi
         done
 
-  stage2:terraform:plan:
-    desc: Plan the Terraform deployment
+  stage2:opentofu:plan:
+    desc: Plan the OpenTofu deployment
     dir: stage2
+    deps: [state:env]
     cmds:
-      - terraform plan
+      - tofu plan
 
-  stage2:terraform:refresh:
-    desc: Refresh Terraform state to match real infrastructure
-    dir: stage2
+  stage2:opentofu:backup:
+    desc: Keep an encrypted copy of the stage2 state
+    deps: [state:env]
     cmds:
-      - terraform refresh
+      - ./scripts/backup-state.sh stage2
 
-  stage2:terraform:apply:
-    desc: Apply the Terraform deployment
+  stage2:opentofu:refresh:
+    desc: Refresh OpenTofu state to match real infrastructure
     dir: stage2
+    deps: [state:env]
     cmds:
-      - terraform apply
+      - tofu refresh
+
+  stage2:opentofu:apply:
+    desc: Apply the OpenTofu deployment
+    dir: stage2
+    deps: [state:env]
+    cmds:
+      # Deferred so a failed apply, which can still change state, is backed up too.
+      - defer: ../scripts/backup-state.sh stage2
+      - tofu apply

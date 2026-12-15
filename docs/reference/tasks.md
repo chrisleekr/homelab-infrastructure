@@ -54,15 +54,16 @@ Optional. Only relevant when provisioning cloud machines. See [Cloud (Stage 0)](
 
 | Command | Does |
 | --- | --- |
-| `task stage0:test` | End-to-end run of the OCI capacity retry loop against stubbed `terraform` and `oci`. No cloud account, no network. |
-| `task stage0:terraform:init` | `terraform init` and select the `homelab-stage0` workspace |
-| `task stage0:terraform:plan` | |
-| `task stage0:terraform:apply` | |
-| `task stage0:terraform:apply:retry` | Apply through `scripts/oci-apply-retry.sh`, looping while Oracle reports out of host capacity |
-| `task stage0:terraform:output` | Print the `worker_hosts_json` entries for every provisioned node |
-| `task stage0:terraform:init:lock` | Regenerate provider lock files with `darwin_arm64`, `linux_amd64` and `linux_arm64` hashes |
+| `task stage0:test` | End-to-end run of the OCI capacity retry loop against stubbed `tofu` and `oci`. No cloud account, no network. |
+| `task stage0:opentofu:init` | `tofu init` against the remote state |
+| `task stage0:opentofu:plan` | |
+| `task stage0:opentofu:apply` | Apply, then back up the state even if the apply failed |
+| `task stage0:opentofu:apply:retry` | Apply through `scripts/oci-apply-retry.sh`, looping while Oracle reports out of host capacity, then back up the state |
+| `task stage0:opentofu:backup` | Keep an encrypted copy of the state |
+| `task stage0:opentofu:output` | Print the `worker_hosts_json` entries for every provisioned node |
+| `task stage0:opentofu:init:lock` | Regenerate provider lock files with `darwin_arm64`, `linux_amd64` and `linux_arm64` hashes |
 
-All but `stage0:test` need Terraform Cloud credentials. One workspace holds every cloud account, so these take no account argument. A single apply provisions all of them, see [the account model](../stage0/architecture.md#the-account-model).
+All but `stage0:test` need the state backend secrets, see [State backend](../operations/state-backend.md). One state holds every cloud account, so these take no account argument. A single apply provisions all of them, see [the account model](../stage0/architecture.md#the-account-model).
 
 ## Stage 1: Ansible
 
@@ -81,15 +82,16 @@ All but `stage1:test` and `stage1:ansible:syntax` need SSH access. The two `play
 
 | Command | Does |
 | --- | --- |
-| `task stage2:terraform:init` | `terraform init` and select the `homelab-stage2` workspace |
-| `task stage2:terraform:init:upgrade` | Upgrade providers within their constraints, in the root and every child module |
-| `task stage2:terraform:init:lock` | Regenerate provider lock files with `darwin_arm64` and `linux_amd64` hashes |
-| `task stage2:terraform:plan` | |
-| `task stage2:terraform:refresh` | Reconcile state with reality |
-| `task stage2:terraform:apply` | |
+| `task stage2:opentofu:init` | `tofu init` against the remote state |
+| `task stage2:opentofu:init:upgrade` | Upgrade providers within their constraints, in the root and every child module |
+| `task stage2:opentofu:init:lock` | Regenerate provider lock files with `darwin_arm64`, `linux_amd64` and `linux_arm64` hashes |
+| `task stage2:opentofu:plan` | |
+| `task stage2:opentofu:refresh` | Reconcile state with reality |
+| `task stage2:opentofu:apply` | Apply, then back up the state even if the apply failed |
+| `task stage2:opentofu:backup` | Keep an encrypted copy of the state |
 
 !!! warning "`init:lock` must run inside the container"
 
-    Both variants first delete darwin-built provider caches, because a cache built on the host cannot be used inside the container. Stage 2 locks two platforms; stage 0 locks three, adding `linux_arm64` for the tooling container on an Apple Silicon Mac. A lock file missing the platform it runs on fails `terraform_validate`, which uses `-lockfile=readonly` and so cannot record the missing hash.
+    Both variants first delete darwin-built provider caches, because a cache built on the host cannot be used inside the container. Both stages lock three platforms, including `linux_arm64` for the tooling container on an Apple Silicon Mac. A lock file missing the platform it runs on fails `terraform_validate`, which uses `-lockfile=readonly` and so cannot record the missing hash.
 
-    Stage 0 also deletes the root's own `.terraform` and runs `terraform init -backend=false` before locking, because the root lock must cover the child module's provider requirements and `providers lock` does not install modules on its own.
+    Stage 0 also deletes the root's own `.terraform` and runs `tofu init -backend=false` before locking, because the root lock must cover the child module's provider requirements and `providers lock` does not install modules on its own.

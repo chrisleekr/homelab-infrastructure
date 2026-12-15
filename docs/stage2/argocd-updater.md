@@ -70,7 +70,7 @@ The namespace is **not** created here. It is owned by the `argocd` module and pa
 
 ## Usage
 
-Set the credentials in `.env` (gitignored) or as Terraform Cloud workspace variables:
+Set the credentials in `.env` (gitignored) or as Bitwarden secrets:
 
 ```bash
 TF_VAR_container_registry_credentials="<deploy-token-user>:<deploy-token>"
@@ -90,7 +90,7 @@ Then apply from `stage2`. Per-application image configuration is **not** set her
 | Version | `1.5.0` |
 | App Version | `v1.5.0` |
 
-`crds.keep` is enabled, so `terraform destroy` leaves the `ImageUpdater` CRD in the cluster. Remove it by hand if a full teardown is wanted.
+`crds.keep` is enabled, so `tofu destroy` leaves the `ImageUpdater` CRD in the cluster. Remove it by hand if a full teardown is wanted.
 
 ## References
 

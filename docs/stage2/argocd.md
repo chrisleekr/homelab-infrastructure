@@ -234,7 +234,7 @@ Set `TF_VAR_argocd_apps_repo_url` to create `argocd-apps-root`, which syncs Appl
 
 Create the Slack app and obtain its bot token as described in [Configure Slack Alerts](monitoring.md#configure-slack-alerts), then set `TF_VAR_argocd_notifications_slack_token` to that token. The bot needs the `chat:write` scope and has to be a member of every target channel. Leave the variable empty to keep notifications off; nothing under `notifications` is then rendered beyond the `resources` block.
 
-The token is stored in Terraform state and in prior state versions, so read access to the `stage2` workspace state is equivalent to holding the token. To rotate it, revoke the token in the Slack app, update the Bitwarden secret, then apply again.
+The token is stored in the Stage 2 state, which is encrypted at rest. Anyone who can decrypt the state can read it, so that access is equivalent to holding the token. To rotate it, revoke the token in the Slack app, update the Bitwarden secret, then apply again.
 
 `TF_VAR_argocd_notifications_slack_subscriptions_json_encoded` holds the default routing as a JSON array. Each entry needs `triggers` and `channels`, and may add a `selector` that limits the entry to Applications whose labels match. The subscriptions render only when the token is set, so with an empty token they are ignored and the plan shows no change. Their contents are validated on every plan regardless, because Terraform evaluates a variable's `validation` blocks independently of any other variable.
 
@@ -296,7 +296,7 @@ spec:
 Plan before applying:
 
 ```bash
-task stage2:terraform:plan
+task stage2:opentofu:plan
 ```
 
 After applying, verify the release, rollouts, and Applications:

@@ -6,8 +6,8 @@ homelab-infrastructure/
 │   ├── main.tf                   # one module block per account, since providers cannot be iterated
 │   ├── variables.tf              # one account map per provider
 │   ├── providers.tf              # required_providers and one aliased oci provider per account
-│   ├── outputs.tf                # re-exports the module outputs so `terraform output` sees them
-│   ├── backend.tf                # Terraform Cloud, the single homelab-stage0 workspace
+│   ├── outputs.tf                # re-exports the module outputs so `tofu output` sees them
+│   ├── backend.tf                # encrypted remote state
 │   └── oci-freetier/             # Oracle Always Free A1 provider module
 ├── stage1/                       # Ansible: host setup and Kubernetes bootstrap
 │   ├── ansible.cfg               # local_tmp is set to /tmp, see below
@@ -24,7 +24,7 @@ homelab-infrastructure/
 │   ├── variables.tf              # every input variable, ~38 KB
 │   ├── output.tf
 │   ├── providers.tf
-│   ├── backend.tf                # Terraform Cloud
+│   ├── backend.tf                # encrypted remote state
 │   └── <module>/                 # 20 module directories
 ├── docs/                         # this site
 │   ├── requirements.txt          # the MkDocs pin
@@ -35,6 +35,7 @@ homelab-infrastructure/
 │   ├── check-gateway-routes.py   # HTTPRoute header-filter gate
 │   ├── tests/                    # self-tests for the scripts in this directory
 │   ├── oci-apply-retry.sh        # retries stage0 apply while Oracle is out of capacity
+│   ├── backup-state.sh           # keeps encrypted copies of the state
 │   ├── bump-versions.sh
 │   ├── docker-build.sh, docker-run.sh, repo-setup.sh
 │   └── container/root/           # files baked into the image

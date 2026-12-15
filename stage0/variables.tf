@@ -6,7 +6,7 @@
 #
 # No default. stage0 is a separate root you only run to create cloud nodes, and a default
 # would let a failed secret injection apply cleanly and produce an unreachable instance:
-# no SSH key with password auth off, and no tailnet address. `terraform validate` does not
+# no SSH key with password auth off, and no tailnet address. `tofu validate` does not
 # need variable values, so requiring them costs the pre-commit hook nothing.
 #
 # Deliberately NOT sensitive: Terraform rejects for_each derived from sensitive values,

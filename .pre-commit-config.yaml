@@ -126,14 +126,18 @@ repos:
         files: ^(Dockerfile|stage1/inventories/inventory\.yml|README\.md|docs/.*\.md|scripts/sync-versions\.sh)$
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.109.5
+    rev: v1.110.0
     hooks:
       - id: terraform_fmt
+        args:
+          # Without this the hook prefers a `terraform` binary on PATH over `tofu`
+          - --hook-config=--tf-path=tofu
       - id: terraform_validate
         exclude: "^[^/]+$"
         args:
+          - --hook-config=--tf-path=tofu
           # Optimization: Skip backend init (not needed for validation)
-          # Ref: https://developer.hashicorp.com/terraform/cli/commands/init#backend-false
+          # Ref: https://opentofu.org/docs/cli/commands/init/
           - --tf-init-args=-backend=false
           # Optimization: Don't modify lockfile during init
           # Ref: https://github.com/antonbabenko/pre-commit-terraform#terraform_validate

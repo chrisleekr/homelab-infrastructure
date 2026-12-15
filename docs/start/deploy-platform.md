@@ -6,17 +6,17 @@ Terraform deploys 20 modules onto the cluster Stage 1 built.
 
 ```bash
 task docker:exec              # from the host, if you are not already in the container
-task stage2:terraform:init    # terraform init, then select the homelab-stage2 workspace
+task stage2:opentofu:init    # tofu init against the remote state
 ```
 
-Every command on this page runs inside the container: that is where the pinned Terraform lives and where `.bashrc` has injected the Bitwarden secrets. See [Task commands](../reference/tasks.md).
+Every command on this page runs inside the container: that is where the pinned OpenTofu lives and where `.bashrc` has injected the Bitwarden secrets. See [Task commands](../reference/tasks.md).
 
-State lives in Terraform Cloud, in the workspace `homelab-stage2`, tagged `homelab` and `stage2`. If yours predates that name, rename it under **Workspace** then **Settings** then **General**, and add the `stage2` tag, before running `init`. Otherwise the CLI offers to create a new empty workspace and the next apply plans the whole platform from scratch. Your API token must also be present before `init` will succeed.
+State is remote and encrypted by OpenTofu. Its secrets must be injected before `init` will succeed, see [State backend](../operations/state-backend.md).
 
 ## 2. Plan
 
 ```bash
-task stage2:terraform:plan
+task stage2:opentofu:plan
 ```
 
 Read it. On a first run this is several hundred resources. Confirm the module set matches what you expect, in particular that the gated modules you wanted are present and the ones you did not are absent.
@@ -24,7 +24,7 @@ Read it. On a first run this is several hundred resources. Confirm the module se
 ## 3. Apply
 
 ```bash
-task stage2:terraform:apply
+task stage2:opentofu:apply
 ```
 
 !!! warning "The first apply is slow, and that is normal"
@@ -81,12 +81,12 @@ GitLab is not flag-gated. It deploys when `host_machine_architecture == "amd64"`
 ## Other commands
 
 ```bash
-task stage2:terraform:refresh       # reconcile state with reality
-task stage2:terraform:init:upgrade  # bump providers within their constraints
-task stage2:terraform:init:lock     # regenerate multi-platform provider lock files
+task stage2:opentofu:refresh       # reconcile state with reality
+task stage2:opentofu:init:upgrade  # bump providers within their constraints
+task stage2:opentofu:init:lock     # regenerate multi-platform provider lock files
 ```
 
-`init:lock` must run inside the container. It produces `darwin_arm64` and `linux_amd64` hashes so the same lock file works on macOS and in CI.
+`init:lock` must run inside the container. It produces `darwin_arm64`, `linux_amd64` and `linux_arm64` hashes so the same lock file works on macOS, in the container and in CI.
 
 ## Next
 

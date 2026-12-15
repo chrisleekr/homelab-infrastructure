@@ -103,7 +103,7 @@ The release runs in `kube-system`. `take_ownership=true` allows it to adopt exis
 
 kube-prometheus-stack sets `crds.enabled=false`, making this standalone release the sole CRD owner.
 
-`keep` also survives teardown: a Stage 2 `terraform destroy` leaves the ten CRDs and their stored custom resources on the cluster, and a later chart release that drops a CRD orphans it rather than deleting it. Removing them is a deliberate manual step.
+`keep` also survives teardown: a Stage 2 `tofu destroy` leaves the ten CRDs and their stored custom resources on the cluster, and a later chart release that drops a CRD orphans it rather than deleting it. Removing them is a deliberate manual step.
 
 Reverting to stack-managed CRDs is likewise not a plain revert. Setting `crds.enabled=true` again fails with an ownership metadata error until `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` are rewritten on each of the ten CRDs.
 
@@ -130,12 +130,12 @@ For a new cluster, the CoreDNS ConfigMap must be imported first:
 
 ```bash
 cd stage2
-terraform import 'module.kubernetes.kubernetes_config_map_v1.coredns[0]' kube-system/coredns
+tofu import 'module.kubernetes.kubernetes_config_map_v1.coredns[0]' kube-system/coredns
 ```
 
 ### Configure Custom Domains
 
-Set in Terraform Cloud or `.env`:
+Set in Bitwarden or `.env`:
 
 ```bash
 TF_VAR_kubernetes_gateway_domains="gitlab.chrislee.local registry.chrislee.local minio.chrislee.local"

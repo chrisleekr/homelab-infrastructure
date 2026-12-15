@@ -22,7 +22,7 @@ You also need, all covered by that page:
 
 - A tailnet policy defining `tag:k8s-node`, with `autoApprovers.routes` on the LAN `/24`. Without it every node route needs approving by hand and the `/32` stays inert.
 - A Tailscale auth key tagged `tag:k8s-node`, expiry 1 day, which is the minimum the console form accepts.
-- A working `task stage0:terraform:plan`.
+- A working `task stage0:opentofu:plan`.
 
 If you want to understand what you are building before you build it, read [Cloud architecture](../stage0/architecture.md) first. It is short.
 
@@ -50,8 +50,8 @@ kubectl get nodes                                                     # all stil
 ## 2. Provision the node
 
 ```bash
-task stage0:terraform:plan
-task stage0:terraform:apply:retry
+task stage0:opentofu:plan
+task stage0:opentofu:apply:retry
 ```
 
 Expect "Out of host capacity" on an unupgraded account, possibly for days. That is what the retry task is for, and it logs every attempt so you can leave it running. See [capacity retries](../stage0/oci-freetier.md#capacity-retries).
@@ -73,7 +73,7 @@ Then **revoke the auth key** in the [Tailscale admin console](https://login.tail
 `node_ip` is the one field Terraform cannot produce, because it does not know the tailnet address. Read it, then append the entry to `worker_hosts_json`:
 
 ```bash
-task stage0:terraform:output
+task stage0:opentofu:output
 tailscale status | grep oci-worker    # the 100.x.y.z address
 ```
 
@@ -121,7 +121,7 @@ snap list | grep oracle-cloud-agent                    # agent survived stage 1
 
 Two of these are easy to get wrong:
 
-- **Check the public IP explicitly**, not just the tailnet address. The tailnet check passes whether or not the cloud-side firewall is correct, so on its own it proves nothing about internet exposure. Read the address with `cd stage0 && terraform output public_ips` after the workspace is selected; `task stage0:terraform:output` prints only the worker entries.
+- **Check the public IP explicitly**, not just the tailnet address. The tailnet check passes whether or not the cloud-side firewall is correct, so on its own it proves nothing about internet exposure. Read the address with `cd stage0 && tofu output public_ips`; `task stage0:opentofu:output` prints only the worker entries.
 - **The IMDSv1 check needs the status code.** Plain `curl` treats the 404 as a completed transfer and exits 0, so it looks identical to success.
 
 ## 7. Check MTU across the tunnel
@@ -156,10 +156,10 @@ A megabyte should move in about a second. If it hangs, the path is black-holing 
 ```bash
 kubectl drain oci-worker-01 --ignore-daemonsets --delete-emptydir-data
 kubectl delete node oci-worker-01
-task stage0:terraform:init
-cd stage0 && terraform destroy
+task stage0:opentofu:init
+cd stage0 && tofu destroy
 ```
 
 Then remove the node's object from `worker_hosts_json` and **delete the device from the Tailscale admin console**. Destroying the instance leaves the device record behind, and a stale record holds the MagicDNS name, so re-provisioning under the same name would get a `-1` suffix instead.
 
-The `homelab` compartment, the group, the user and the policy all survive `terraform destroy`, because [account setup](../stage0/oci-freetier.md#account-setup) creates them and Terraform never owns them. Leave them in place to re-provision later, or delete them by hand in the console to close the account down.
+The `homelab` compartment, the group, the user and the policy all survive `tofu destroy`, because [account setup](../stage0/oci-freetier.md#account-setup) creates them and Terraform never owns them. Leave them in place to re-provision later, or delete them by hand in the console to close the account down.

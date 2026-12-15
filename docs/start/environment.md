@@ -8,7 +8,7 @@ sequenceDiagram
     participant Task as Taskfile
     participant C as Container
     participant BWS as Bitwarden Secrets Manager
-    participant Tools as ansible / terraform
+    participant Tools as ansible / OpenTofu
 
     You->>Task: task docker:exec
     Task->>C: docker run, mounting the repo and .env

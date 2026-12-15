@@ -81,11 +81,11 @@ HELM_LATEST=$(github_curl "https://api.github.com/repos/helm/helm/releases/lates
   | jq -r '.tag_name' | sed 's/^v//')
 validate_version "helm" "$HELM_LATEST"
 
-# Terraform – GitHub releases
-TERRAFORM_CURRENT=$(extract_arg "TERRAFORM_VERSION")
-TERRAFORM_LATEST=$(github_curl "https://api.github.com/repos/hashicorp/terraform/releases/latest" \
+# OpenTofu – GitHub releases
+OPENTOFU_CURRENT=$(extract_arg "OPENTOFU_VERSION")
+OPENTOFU_LATEST=$(github_curl "https://api.github.com/repos/opentofu/opentofu/releases/latest" \
   | jq -r '.tag_name' | sed 's/^v//')
-validate_version "terraform" "$TERRAFORM_LATEST"
+validate_version "opentofu" "$OPENTOFU_LATEST"
 
 # Taskfile – GitHub releases
 TASKFILE_CURRENT=$(extract_arg "TASKFILE_VERSION")
@@ -178,7 +178,7 @@ echo ""
 echo -e "${BOLD}${CYAN}── Tool Binaries ──${NC}"
 print_row "kubectl"   "$KUBECTL_CURRENT"   "$KUBECTL_LATEST"
 print_row "helm"      "$HELM_CURRENT"      "$HELM_LATEST"
-print_row "terraform" "$TERRAFORM_CURRENT" "$TERRAFORM_LATEST"
+print_row "opentofu"  "$OPENTOFU_CURRENT"  "$OPENTOFU_LATEST"
 print_row "taskfile"  "$TASKFILE_CURRENT"  "$TASKFILE_LATEST"
 print_row "trivy"     "$TRIVY_CURRENT"     "$TRIVY_LATEST"
 
@@ -217,9 +217,29 @@ apply_tool_update() {
   fi
 }
 
+# The Dockerfile verifies the OpenTofu archive against pinned sha256 ARGs, so a version bump
+# without new checksums breaks the next image build. Both are fetched and validated before
+# any file is written.
+if [[ "$OPENTOFU_CURRENT" != "$OPENTOFU_LATEST" ]]; then
+  tofu_sums=$(github_curl "https://github.com/opentofu/opentofu/releases/download/v${OPENTOFU_LATEST}/tofu_${OPENTOFU_LATEST}_SHA256SUMS")
+  tofu_sha() {
+    local sum
+    sum=$(awk -v f="tofu_${OPENTOFU_LATEST}_linux_$1.zip" '$2 == f { print $1 }' <<<"$tofu_sums")
+    if ! [[ "$sum" =~ ^[0-9a-f]{64}$ ]]; then
+      echo "Error: no valid sha256 for tofu_${OPENTOFU_LATEST}_linux_$1.zip" >&2
+      exit 1
+    fi
+    echo "$sum"
+  }
+  OPENTOFU_SHA_AMD64=$(tofu_sha amd64)
+  OPENTOFU_SHA_ARM64=$(tofu_sha arm64)
+  apply_tool_update "OPENTOFU_SHA256_AMD64" "$(extract_arg OPENTOFU_SHA256_AMD64)" "$OPENTOFU_SHA_AMD64"
+  apply_tool_update "OPENTOFU_SHA256_ARM64" "$(extract_arg OPENTOFU_SHA256_ARM64)" "$OPENTOFU_SHA_ARM64"
+fi
+
 apply_tool_update "KUBECTL_VERSION"   "$KUBECTL_CURRENT"   "$KUBECTL_LATEST"
 apply_tool_update "HELM_VERSION"      "$HELM_CURRENT"      "$HELM_LATEST"
-apply_tool_update "TERRAFORM_VERSION" "$TERRAFORM_CURRENT" "$TERRAFORM_LATEST"
+apply_tool_update "OPENTOFU_VERSION"  "$OPENTOFU_CURRENT"  "$OPENTOFU_LATEST"
 apply_tool_update "TASKFILE_VERSION"  "$TASKFILE_CURRENT"  "$TASKFILE_LATEST"
 apply_tool_update "TRIVY_VERSION"     "$TRIVY_CURRENT"     "$TRIVY_LATEST"
 

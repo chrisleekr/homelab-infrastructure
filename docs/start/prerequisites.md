@@ -9,13 +9,13 @@
 | An SSH keypair, e.g. `~/.ssh/id_rsa.pub` | Ansible authenticates with it |
 | Git | |
 
-Nothing else. kubectl, helm, terraform, ansible and `bws` all live in the container image. See [Version pins](../reference/versions.md) for exactly which versions.
+Nothing else. kubectl, helm, OpenTofu, ansible and `bws` all live in the container image. See [Version pins](../reference/versions.md) for exactly which versions.
 
 ## Accounts
 
 | Service | Used for |
 |---|---|
-| [Terraform Cloud](https://app.terraform.io/) | Remote state backend. Create a workspace and an API token. |
+| S3-compatible object storage | Remote state, see [State backend](../operations/state-backend.md). |
 | [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/) | Every secret and config value. Create a project and a machine account. |
 | [Auth0](https://auth0.com/) | OAuth2 login in front of Grafana, ArgoCD and the rest |
 | A domain | Services are exposed as `service.<domain>`. The `letsencrypt-gateway` issuer solves ACME DNS-01 through Cloudflare, so the domain has to be a zone in your Cloudflare account. A `.local` name is LAN-only and Let's Encrypt will not issue for it. |

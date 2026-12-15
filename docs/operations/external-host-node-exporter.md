@@ -10,7 +10,7 @@ The cluster cannot schedule anything onto a machine it does not manage, so node_
 flowchart LR
     Host["External host<br/>node_exporter on :9100"]:::host
     Secret["Bitwarden<br/>TF_VAR_prometheus_node_exporter_external_targets"]:::cfg
-    Apply["task stage2:terraform:apply"]:::cfg
+    Apply["task stage2:opentofu:apply"]:::cfg
     Prom["Prometheus<br/>job node-exporter"]:::prom
     Rules["Stack node alerts<br/>disk, memory, clock"]:::prom
     Secret --> Apply --> Prom
@@ -117,10 +117,10 @@ The target list is a Bitwarden secret, so no host address is committed to the re
 Then apply Stage 2. CI does not apply Terraform.
 
 ```bash
-task stage2:terraform:apply
+task stage2:opentofu:apply
 ```
 
-An empty list (the default) renders no job at all. A malformed entry fails `terraform plan`.
+An empty list (the default) renders no job at all. A malformed entry fails `tofu plan`.
 
 ## 4. Verify in Prometheus
 

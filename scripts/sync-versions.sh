@@ -98,7 +98,7 @@ extract_inventory_url() {
 
 KUBECTL_VERSION=$(extract_arg "KUBECTL_VERSION")
 HELM_VERSION=$(extract_arg "HELM_VERSION")
-TERRAFORM_VERSION=$(extract_arg "TERRAFORM_VERSION")
+OPENTOFU_VERSION=$(extract_arg "OPENTOFU_VERSION")
 TASKFILE_VERSION=$(extract_arg "TASKFILE_VERSION")
 TRIVY_VERSION=$(extract_arg "TRIVY_VERSION")
 TFLINT_VERSION=$(extract_arg "TFLINT_VERSION")
@@ -138,7 +138,7 @@ fi
 # macOS where /bin/bash is 3.2.
 VERSION_MAP="kubectl_version=$KUBECTL_VERSION
 helm_version=$HELM_VERSION
-terraform_version=$TERRAFORM_VERSION
+opentofu_version=$OPENTOFU_VERSION
 taskfile_version=$TASKFILE_VERSION
 trivy_version=$TRIVY_VERSION
 tflint_version=$TFLINT_VERSION
@@ -241,7 +241,7 @@ cat > "$TMP_DIR/readme-table" << EOF
 |------|---------|
 | kubectl | $KUBECTL_VERSION |
 | helm | $HELM_VERSION |
-| terraform | $TERRAFORM_VERSION |
+| opentofu | $OPENTOFU_VERSION |
 | taskfile | $TASKFILE_VERSION |
 | trivy | $TRIVY_VERSION |
 <!-- VERSIONS_END - Do not remove this comment -->
@@ -250,7 +250,7 @@ EOF
 replace_block "$README" "<!-- VERSIONS_START" "<!-- VERSIONS_END" \
   "$TMP_DIR/readme-table" > "$TMP_DIR/README.md"
 
-sed -i.bak "s/terraform-[0-9.]*-blue/terraform-${TERRAFORM_VERSION}-blue/g" "$TMP_DIR/README.md"
+sed -i.bak "s/opentofu-[0-9.]*-blue/opentofu-${OPENTOFU_VERSION}-blue/g" "$TMP_DIR/README.md"
 sed -i.bak "s/kubernetes-[0-9.]*-blue/kubernetes-${KUBECTL_VERSION}-blue/g" "$TMP_DIR/README.md"
 rm -f "$TMP_DIR/README.md.bak"
 
@@ -267,7 +267,7 @@ if [[ -f "$VERSIONS_DOC" ]]; then
     echo "|------|---------|"
     echo "| kubectl | $KUBECTL_VERSION |"
     echo "| helm | $HELM_VERSION |"
-    echo "| terraform | $TERRAFORM_VERSION |"
+    echo "| opentofu | $OPENTOFU_VERSION |"
     echo "| taskfile | $TASKFILE_VERSION |"
     echo "| trivy | $TRIVY_VERSION |"
     echo "| tflint | $TFLINT_VERSION |"

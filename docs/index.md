@@ -6,7 +6,7 @@ hide:
 
 # Homelab Infrastructure
 
-Infrastructure-as-code for a single-node Kubernetes homelab. Ansible bootstraps and hardens the cluster, Terraform deploys the platform on top of it.
+Infrastructure-as-code for a single-node Kubernetes homelab. Ansible bootstraps and hardens the cluster, OpenTofu deploys the platform on top of it.
 
 ```mermaid
 flowchart LR

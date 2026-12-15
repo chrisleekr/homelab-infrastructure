@@ -13,9 +13,9 @@ This is the question that causes the most confusion, so it gets a table.
 
 | Kind of version | Source of truth | Changed with |
 |---|---|---|
-| Operator tools: kubectl, helm, terraform, taskfile, trivy, tflint, bws | `ARG *_VERSION` in `Dockerfile` | `task versions:bump` |
+| Operator tools: kubectl, helm, OpenTofu, taskfile, trivy, tflint, bws | `ARG *_VERSION` in `Dockerfile` | `task versions:bump` |
 | Cluster components: kubeadm, kubelet, containerd, runc, CNI, crictl, nerdctl, Cilium, pluto, minikube, k3s | `*_version` in `stage1/inventories/inventory.yml` | edit, then re-run Stage 1 |
-| Helm charts | the individual `helm_release` resources under `stage2/` | edit, then `terraform apply` |
+| Helm charts | the individual `helm_release` resources under `stage2/` | edit, then `tofu apply` |
 | Alpine packages | pinned `apk` lines in `Dockerfile` | `task versions:bump` |
 
 [Version pins](versions.md) is generated from the first two by `scripts/sync-versions.sh` and verified in CI. Editing those tables by hand does nothing. The next run overwrites them.

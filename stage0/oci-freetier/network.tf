@@ -1,4 +1,4 @@
-# Account-level, created once per workspace regardless of node count.
+# Account-level, created once per state regardless of node count.
 
 resource "oci_core_vcn" "main" {
   compartment_id = var.compartment_ocid

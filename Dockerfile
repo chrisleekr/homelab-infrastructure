@@ -1,20 +1,22 @@
 # syntax=docker/dockerfile:1
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 ARG TARGETARCH
 
 # https://dl.k8s.io/release/stable.txt
-ARG KUBECTL_VERSION=1.37.3
+ARG KUBECTL_VERSION=1.37.4
 # https://github.com/helm/helm/releases
-ARG HELM_VERSION=4.3.2
-# https://developer.hashicorp.com/terraform/install
-ARG TERRAFORM_VERSION=1.17.2
+ARG HELM_VERSION=4.3.3
+# https://github.com/opentofu/opentofu/releases
+ARG OPENTOFU_VERSION=1.13.11
+ARG OPENTOFU_SHA256_AMD64=3bbd03884e96daa05e11c94ae3d785ba4506d945993c636868eb9b847e3298ba
+ARG OPENTOFU_SHA256_ARM64=9ac9aba534832edfa9d667a818841374ec04c3355dd22d746fc3ca66a50f4c6a
 # https://github.com/go-task/task/releases
-ARG TASKFILE_VERSION=3.54.0
+ARG TASKFILE_VERSION=3.55.0
 # https://github.com/aquasecurity/trivy/releases
-ARG TRIVY_VERSION=0.76.2
+ARG TRIVY_VERSION=0.77.0
 # https://github.com/terraform-linters/tflint/releases
 ARG TFLINT_VERSION=v0.66.0
 ARG TFLINT_SHA256_AMD64=22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
@@ -22,7 +24,7 @@ ARG TFLINT_SHA256_ARM64=1105a0a5ddee7cdac7957a3475571a946b839192ea1bc0c722c6c468
 # https://github.com/bitwarden/sdk-sm/releases
 ARG BWS_VERSION=2.1.0
 # https://github.com/oracle/oci-cli/releases
-ARG OCI_CLI_VERSION=3.96.3
+ARG OCI_CLI_VERSION=3.99.0
 
 # Fail before installing target-specific binaries into a mismatched base image.
 RUN case "${TARGETARCH}:$(apk --print-arch)" in \
@@ -44,16 +46,16 @@ RUN set -eux; \
   \
   apk add --no-cache \
   ca-certificates=20261020-r0 \
-  curl=8.23.0-r0 \
-  bash=5.3.9-r1 \
+  curl=8.24.0-r0 \
+  bash=5.3.9-r2 \
   jq=1.8.2-r0 \
-  bind-tools=9.20.30-r0 \
-  git=2.54.1-r0 \
+  bind-tools=9.20.30-r1 \
+  git=2.56.1-r0 \
   graphviz=12.2.1-r3 \
-  python3=3.14.10-r2 \
-  pre-commit=4.6.0-r0 \
-  shellcheck=0.11.0-r1 \
-  bash-completion=2.17.0-r1 \
+  python3=3.14.11-r0 \
+  pre-commit=4.6.2-r0 \
+  shellcheck=0.11.0-r2 \
+  bash-completion=2.18.0-r0 \
   && \
   \
   # Every download retries on any error, so a dropped TLS stream does not fail the build. Each writes
@@ -72,26 +74,31 @@ RUN set -eux; \
   rm -rf linux-${TARGETARCH} && \
   helm version && \
   \
-  # Install Terraform - https://releases.hashicorp.com/terraform/1.3.9/terraform_1.3.9_linux_arm64.zip
-  curl -fsSL --retry 5 --retry-all-errors https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip -o terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
-  unzip terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
-  rm terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip && \
-  mv terraform /usr/local/bin/terraform && \
-  terraform version && \
+  # Install OpenTofu from its pinned release archive.
+  case "${TARGETARCH}" in \
+  amd64) OPENTOFU_SHA256="${OPENTOFU_SHA256_AMD64}" ;; \
+  arm64) OPENTOFU_SHA256="${OPENTOFU_SHA256_ARM64}" ;; \
+  *) echo "unsupported arch for opentofu: ${TARGETARCH}" && exit 1 ;; \
+  esac && \
+  curl -fsSL --retry 5 --retry-all-errors "https://github.com/opentofu/opentofu/releases/download/v${OPENTOFU_VERSION}/tofu_${OPENTOFU_VERSION}_linux_${TARGETARCH}.zip" -o tofu.zip && \
+  printf '%s  %s\n' "${OPENTOFU_SHA256}" tofu.zip | sha256sum -c - && \
+  unzip -o tofu.zip tofu -d /usr/local/bin && \
+  rm tofu.zip && \
+  tofu version && \
   \
   # Install Ansible
   apk add --no-cache \
-  openssh=10.3_p1-r2 \
+  openssh=10.6_p2-r0 \
   sshpass=1.10-r0 \
-  g++=15.2.0-r5 \
-  gcc=15.2.0-r5 \
-  libffi-dev=3.8.2-r0 \
-  python3-dev=3.14.10-r2 && \
+  g++=15.2.0-r9 \
+  gcc=15.2.0-r9 \
+  libffi-dev=3.8.3-r0 \
+  python3-dev=3.14.11-r0 && \
   # Setup Python virtual environment
   python3 -m venv .venv && \
   . .venv/bin/activate && \
   # ensurepip ships pip 26.2.1, whose vendored certifi carries GHSA-6q48-6c7w-9gw2.
-  pip install --no-cache-dir pip==26.3 && \
+  pip install --no-cache-dir pip==26.3.1 && \
   # Install Python packages
   pip install --no-cache-dir -r /tmp/requirements-pip.txt && \
   ansible --version && \
@@ -99,14 +106,14 @@ RUN set -eux; \
   ansible-galaxy install -r /tmp/requirements.yml && \
   \
   # oci-cli, used only by the stage0 capacity pre-check in scripts/oci-apply-retry.sh, which
-  # needs a stateless API call Terraform cannot make.
+  # needs a stateless API call OpenTofu cannot make.
   #
-  # Its own venv, not the Ansible one: oci-cli pins PyYAML<=6.0.2, which silently downgrades
-  # the Ansible venv and breaks the kubernetes package's pyyaml>=6.0.3 requirement. Nothing
+  # Its own venv, not the Ansible one: oci-cli caps PyYAML and cryptography (<=6.0.3 and <51 at
+  # 3.99.0), so sharing a venv would silently downgrade those packages under Ansible. Nothing
   # here imports oci as a library, so a symlinked console script is all that is needed.
   # System python by absolute path because the Ansible venv is active at this point.
   /usr/bin/python3 -m venv /opt/oci-cli && \
-  /opt/oci-cli/bin/pip install --no-cache-dir pip==26.3 && \
+  /opt/oci-cli/bin/pip install --no-cache-dir pip==26.3.1 && \
   /opt/oci-cli/bin/pip install --no-cache-dir oci-cli==${OCI_CLI_VERSION} && \
   ln -s /opt/oci-cli/bin/oci /usr/local/bin/oci && \
   oci --version && \
