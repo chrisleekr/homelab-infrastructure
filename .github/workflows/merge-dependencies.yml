@@ -3,7 +3,8 @@ name: "Merge Dependencies"
 # Auto-merge Dependabot PRs for minor/patch updates, require manual review for major versions
 # Reference: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
 
-on: [pull_request_target]
+# GitHub blocks pull_request_target on public repositories by default. The permissions below raise Dependabot's read-only token.
+on: [pull_request]
 
 permissions:
   contents: write
