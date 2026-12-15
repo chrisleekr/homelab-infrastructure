@@ -333,7 +333,6 @@ module "litellm" {
   litellm_enable             = var.litellm_enable
   litellm_domain             = var.litellm_domain
   litellm_ui_paths           = var.litellm_ui_paths
-  litellm_chart_version      = var.litellm_chart_version
   litellm_image_tag          = var.litellm_image_tag
   litellm_postgres_image_tag = var.litellm_postgres_image_tag
   litellm_replicas           = var.litellm_replicas

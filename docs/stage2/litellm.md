@@ -9,11 +9,11 @@ Disabled by default. Set `litellm_enable = true` (or `TF_VAR_litellm_enable`) to
 | Resource | Name | Notes |
 |---|---|---|
 | Namespace | `litellm` | |
-| Secret | `litellm-masterkey` | Chart injects it as env `PROXY_MASTER_KEY` |
+| Secret | `litellm-masterkey` | Chart injects it as env `LITELLM_MASTER_KEY` and `PROXY_MASTER_KEY` |
 | Secret | `litellm-env` | `LITELLM_SALT_KEY` + provider API keys, mounted with `envFrom` |
 | Secret | `litellm-db` | Postgres `username` / `password` |
 | StatefulSet + Service | `litellm-postgres` | Upstream `postgres:*-alpine` on a Longhorn PVC |
-| Helm release | `litellm` | Chart `litellm-helm`, from `oci://ghcr.io/berriai` |
+| Helm release | `litellm` | Chart vendored at `stage2/litellm/vendor/litellm`, monolith mode |
 | ListenerSet | slug of `litellm_domain` | Contributes this host's HTTPS listener to the shared Istio Gateway |
 | Certificate | `litellm-tls` | DNS-01 through `letsencrypt-gateway` |
 | HTTPRoute | slug of `litellm_domain` | Every path, to `litellm:4000`, carrying the header filters |
@@ -21,7 +21,9 @@ Disabled by default. Set `litellm_enable = true` (or `TF_VAR_litellm_enable`) to
 
 ## Design notes
 
-**Module-owned Postgres, not the chart's.** The chart's `db.deployStandalone` path generates its own `<release>-dbcredentials` Secret from plaintext Helm values and ignores `existingSecret`, which would put the database password into the Helm release secret and into Terraform state. This module uses `db.useExisting` and points the chart at `litellm-db`, so both the Deployment and the Prisma migrations Job read the credentials via `secretKeyRef`. Bitnami's postgresql image is also 404 on Docker Hub since the August 2025 catalog migration.
+**Module-owned Postgres.** The chart ships no database. `database.writer.passwordSecret` points it at `litellm-db`, so both the Deployment and the Prisma migrations Job read the credentials via `secretKeyRef` and the password never enters the Helm release secret or Terraform state.
+
+**Vendored chart.** Upstream retired the published `litellm-helm` chart in v1.111.0 and ships its replacement only in the source tree at `litellm/deploy/helm/litellm`. `stage2/litellm/vendor/litellm` is a byte-identical copy of its `Chart.yaml`, `values.yaml`, `values.schema.json` and `templates/` at the tag `litellm_image_tag` names. The `vendor/` segment exempts it from the repository's text gates.
 
 **One route, a path-scoped gate.** The chart's single Ingress serves `/v1` and `/ui` together. The console is reachable with no credentials while the API enforces the virtual/master key, so the console HTML is effectively public and only the API is protected. The chart Ingress is disabled and the module writes one HTTPRoute carrying every path, with the open and gated split expressed per path on the AuthorizationPolicy. Path selection and auth selection are separate mechanisms, so both halves share one listener and one certificate.
 
@@ -29,7 +31,7 @@ Disabled by default. Set `litellm_enable = true` (or `TF_VAR_litellm_enable`) to
 
 Each entry is emitted twice, as the bare path and as `<path>/*`. Istio matches a trailing `*` as a raw string prefix, so `/ui*` alone would also match `/uixyz`; the pair keeps matching element-wise, which is the `pathType: Prefix` semantics these paths carried before. An empty list is rejected by a `validation` block, because Istio reads an absent `paths` field as "any path", which would gate the API instead of the console.
 
-**Residual public surface.** LiteLLM serves a fixed allow-list of unauthenticated routes under `/`. `NO_DOCS: "True"` only removes the `/docs` UI. `/openapi.json` still returns the full schema and `/redoc` still renders it. So the introspection routes (`/docs`, `/redoc`, `/openapi.json`, `/routes`, `/config/yaml`, `/public`) are gated by `litellm_ui_paths` instead, and `NO_DOCS` is defence in depth. `/config/yaml` returns the proxy config and `/public/*` the model, agent, mcp and skill hubs, so both disclose which providers hold keys here; no OpenAI-SDK client requests either.
+**Residual public surface.** LiteLLM serves a fixed allow-list of unauthenticated routes under `/`. `NO_DOCS: "True"` only removes the `/docs` UI. `/openapi.json` still returns the full schema. So the introspection routes (`/docs`, `/redoc`, `/openapi.json`, `/routes`, `/config/yaml`, `/public`) are gated by `litellm_ui_paths` instead, and `NO_DOCS` is defence in depth. `/config/yaml` returns the proxy config and `/public/*` the model, agent, mcp and skill hubs, so both disclose which providers hold keys here; no OpenAI-SDK client requests either.
 
 Still public by design, and deliberately not gated:
 
@@ -40,7 +42,7 @@ Still public by design, and deliberately not gated:
 | `/.well-known/*` | The only LiteLLM route beneath it returns UI routing metadata, no credentials. Certificates are issued by DNS-01, so no challenge arrives here |
 | `/test` | Upstream public-route allow-list; returns a static response, discloses nothing |
 
-**No `model_list` in git.** `store_model_in_db: true` lets an admin add models live in `/ui`, persisted in Postgres. The values template sets `model_list: null` explicitly. Omitting the key would let the chart's own example model coalesce into the rendered ConfigMap. To promote a model into git, replace the null with a list and keep API keys as `os.environ/<KEY>` references.
+**No `model_list` in git.** `store_model_in_db: true` lets an admin add models live in `/ui`, persisted in Postgres. To promote a model into git, add a `model_list` under `gateway.config.proxy_config` and keep API keys as `os.environ/<KEY>` references.
 
 **Adding a provider** needs no Terraform change: add the key to the `TF_VAR_litellm_provider_secrets` JSON object and reference it from `proxy_config` as `os.environ/<KEY>`.
 
@@ -51,9 +53,8 @@ Still public by design, and deliberately not gated:
 | `litellm_enable` | bool | `false` | Module gate. Everything below is inert while false |
 | `litellm_domain` | string | `litellm.chrislee.local` | Single host serving both `/v1` and `/ui` |
 | `litellm_ui_paths` | list(string) | `["/ui", "/sso", "/litellm-asset-prefix", "/fallback/login", "/login", "/docs", "/redoc", "/openapi.json", "/routes", "/config/yaml", "/public"]` | Paths gated by oauth2-proxy. Omissions stay unauthenticated |
-| `litellm_chart_version` | string | `1.110.4` | `litellm-helm` chart pin |
-| `litellm_image_tag` | string | `1.110.4` | `ghcr.io/berriai/litellm-database` pin. Bump with the chart |
-| `litellm_postgres_image_tag` | string | `18.7-alpine` | Must end in `-alpine`: the pod sets `fs_group = 70` |
+| `litellm_image_tag` | string | `1.113.5` | `ghcr.io/berriai/litellm` pin. Must match the tag the vendored chart was copied from |
+| `litellm_postgres_image_tag` | string | `19.0-alpine` | Must end in `-alpine`: the pod sets `fs_group = 70` |
 | `litellm_replicas` | number | `1` | Proxy replicas, minimum 1 |
 | `litellm_storage_class_name` | string | `longhorn` | Postgres volume storage class |
 | `litellm_storage_size` | string | `10Gi` | Postgres volume size. See the resize caveat below |
@@ -96,7 +97,7 @@ curl -sS https://$DOMAIN/v1/models -H "Authorization: Bearer $MASTER_KEY"
 ## Caveats
 
 - **The database holds the only copy of model configuration.** With `model_list` empty in git, models added through `/ui` exist only in Postgres. Setting `litellm_enable = false` deletes the Namespace, and that is what reaps the PVC. Deleting a StatefulSet on its own leaves PVCs behind, since the default volume-claim retention policy is `Retain`. Promote anything important into `proxy_config`.
-- **`helm rollback` does not re-run migrations.** The migration Job is a `pre-install,pre-upgrade` hook, and a rollback fires `pre-rollback` instead, so the old image would meet the new schema. Prisma migrations are forward-only: recover by rolling `litellm_chart_version` and `litellm_image_tag` forward, never back. Terraform never rolls back on its own, so this only applies to a manual `helm rollback`.
+- **`helm rollback` does not re-run migrations.** The migration Job is a `pre-install,pre-upgrade` hook, and a rollback fires `pre-rollback` instead, so the old image would meet the new schema. Prisma migrations are forward-only: recover by rolling `litellm_image_tag` and the vendored chart forward, never back. Terraform never rolls back on its own, so this only applies to a manual `helm rollback`.
 - **Growing `litellm_storage_size` does not resize the volume.** Changing it replaces the StatefulSet, but the existing PVC survives replacement and the controller only creates PVCs that are missing, so the new size is never applied. Expand the volume directly instead, then update the variable to match so the two do not diverge:
 
   ```bash
@@ -113,4 +114,4 @@ curl -sS https://$DOMAIN/v1/models -H "Authorization: Bearer $MASTER_KEY"
   ```
 
 - **TLS on a `.local` domain never issues.** `letsencrypt-gateway` solves DNS-01 through Cloudflare, which holds no zone for `litellm.chrislee.local`. Certificates only issue once a real public domain is set. This is the repo-wide pattern, not specific to this module.
-- **Chart and image versions move together.** Bump `litellm_chart_version` and `litellm_image_tag` as a pair.
+- **Chart and image versions move together.** On every `litellm_image_tag` bump, re-copy `stage2/litellm/vendor/litellm` from the same upstream tag. The chart version stays `1.0.0` across tags, so a re-copy alone does not roll a new Helm revision.

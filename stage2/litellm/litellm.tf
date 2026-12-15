@@ -1,8 +1,9 @@
-# LiteLLM proxy. The chart version tracks appVersion, so litellm_chart_version and
-# litellm_image_tag must be bumped as a pair.
-# Reference: https://github.com/BerriAI/litellm/tree/main/deploy/charts/litellm-helm
-#
-# For an OCI registry, `repository` is the registry path WITHOUT the chart name.
+# LiteLLM proxy. Upstream retired the published litellm-helm chart in v1.111.0 and ships its
+# replacement only in the source tree, so vendor/litellm is a byte-identical copy of
+# litellm/deploy/helm/litellm (Chart.yaml, values.yaml, values.schema.json, templates/) at the tag
+# that litellm_image_tag names. Re-copy it from that tag on every image bump. The chart version stays
+# 1.0.0 across tags, so the image tag in the values is what makes Terraform roll a new revision.
+# Reference: https://github.com/BerriAI/litellm/tree/main/litellm/deploy/helm/litellm
 resource "helm_release" "litellm" {
   count = var.litellm_enable ? 1 : 0
 
@@ -17,11 +18,9 @@ resource "helm_release" "litellm" {
     kubernetes_stateful_set_v1.postgres,
   ]
 
-  name       = "litellm"
-  repository = "oci://ghcr.io/berriai"
-  chart      = "litellm-helm"
-  version    = var.litellm_chart_version
-  namespace  = local.litellm_namespace
+  name      = "litellm"
+  chart     = "${path.module}/vendor/litellm"
+  namespace = local.litellm_namespace
   # Default 0 keeps every revision as a Secret that kube-apiserver holds in memory.
   max_history = 3
   wait        = true
