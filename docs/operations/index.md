@@ -9,6 +9,7 @@ Runbooks for a cluster that already exists.
 | [Oracle free tier worker](oracle-free-tier-worker.md) | Adding or removing a cloud node created by Stage 0 |
 | [Monitoring a host outside the cluster](external-host-node-exporter.md) | Adding host metrics for a machine that is not a cluster node |
 | [Bitwarden secrets](bitwarden-secrets.md) | Adding, rotating or debugging a secret |
+| [State backend](state-backend.md) | Setting up, backing up or unlocking the OpenTofu state |
 | [Troubleshooting](troubleshooting.md) | Something is broken |
 
 ## Symptom index

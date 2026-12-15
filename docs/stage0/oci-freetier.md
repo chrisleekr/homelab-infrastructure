@@ -145,7 +145,7 @@ Reference: [Managing Policies](https://docs.oracle.com/en-us/iaas/Content/Identi
 
 ### 6. Generate the API signing key
 
-On the host shell, not in the console and not inside the container. `~` means different things in those two places: the container's `$HOME` is a bind mount of `container/root` in the repo, so a key generated there is not the one step 11 reads.
+On the host shell, not in the console and not inside the container. `~` means different things in those two places: the container's `$HOME` is a bind mount of `container/root` in the repo, so a key generated there is not the one step 10 reads.
 
 Per [Oracle's API signing key docs](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm):
 
@@ -158,7 +158,7 @@ openssl rsa -pubout -in ~/.oci/oci_api_key.pem -out ~/.oci/oci_api_key_public.pe
 
 No passphrase. Terraform reads the key from an environment variable and cannot answer a prompt.
 
-This is **not** an SSH key. It signs API requests; the SSH key that gets you onto the instance is a separate thing, loaded in step 11.
+This is **not** an SSH key. It signs API requests; the SSH key that gets you onto the instance is a separate thing, loaded in step 10.
 
 ### 7. Upload the public key
 
@@ -182,7 +182,7 @@ Reference: [How to Upload the Public Key](https://docs.oracle.com/en-us/iaas/Con
 
 ### 8. Collect the credential values
 
-Nothing to click here. This is a scratch note you keep open while filling in step 11, so write the six values down somewhere first.
+Nothing to click here. This is a scratch note you keep open while filling in step 10, so write the six values down somewhere first.
 
 Four come straight from the **Configuration File Preview** in step 7, which maps onto them like this:
 
@@ -213,7 +213,7 @@ openssl rsa -pubout -outform DER -in ~/.oci/oci_api_key.pem | openssl md5 -c
 
 `tenancy_ocid` is also under **Profile menu**, **Tenancy: \<name\>**, **Copy** under **Tenancy Information**. `user_ocid` is **Copy** under **User Information** on the user's page. `region` is the home region from step 1.
 
-**You should end up with** a scratch note like this. It is not a file and nothing reads it, it just saves you hunting through console tabs while filling in step 11:
+**You should end up with** a scratch note like this. It is not a file and nothing reads it, it just saves you hunting through console tabs while filling in step 10:
 
 ```text
 region           ap-sydney-1
@@ -223,29 +223,11 @@ fingerprint      a1:b2:c3:d4:e5:f6:07:18:29:3a:4b:5c:6d:7e:8f:90
 compartment_ocid ocid1.compartment.oc1..aaaaaaaaqrstuvwx1234567890
 ```
 
-Step 11 turns those five into the JSON of `TF_VAR_stage0_oci_accounts`, where the names above are the literal JSON keys. The private key is not one of them: it is multi-line, so it goes into a separate secret built by a command that reads the file, and you never paste it by hand.
+Step 10 turns those five into the JSON of `TF_VAR_stage0_oci_accounts`, where the names above are the literal JSON keys. The private key is not one of them: it is multi-line, so it goes into a separate secret built by a command that reads the file, and you never paste it by hand.
 
 The three OCIDs are easy to mix up once they are all in the clipboard. Every OCID names its own type in the second segment, so check that it reads `tenancy`, `user` or `compartment` before pasting. See [Resource Identifiers](https://docs.oracle.com/en-us/iaas/Content/General/Concepts/identifiers.htm).
 
-### 9. Create the Terraform Cloud workspace
-
-`init` creates it. When no workspace in the organization carries the `homelab` and `stage0` tags from `stage0/backend.tf`, the CLI prompts for a name and applies both tags itself, per [`workspaces.tags`](https://developer.hashicorp.com/terraform/cli/cloud/settings). If it does not prompt, create `homelab-stage0` in the UI with both tags and re-run.
-
-```bash
-task stage0:terraform:init      # at the prompt, enter: homelab-stage0
-```
-
-Enter the name exactly. The task runs `terraform workspace select homelab-stage0` straight after `init`, so anything else fails on the next line. Run it in the container shell or under `bws run`, since `init` needs `TF_TOKEN_app_terraform_io`.
-
-Then set the execution mode, in the Terraform Cloud UI:
-
-**Workspace** → **Settings** → **General** → **Execution Mode** → **Local (custom)** → **Save settings**
-
-A new workspace inherits the project default, which is usually **Remote**. Remote runs execute on HCP's own VMs, which never see the `TF_VAR_*` that `bws run` injects into your shell. `homelab-stage2` needs the same setting, for the same reason.
-
-One workspace holds every cloud account, so there is nothing to repeat here when a second account appears. Accounts are distinguished inside the configuration instead, and one apply covers all of them. See [the account model](architecture.md#the-account-model).
-
-### 10. Create the Tailscale auth key
+### 9. Create the Tailscale auth key
 
 You may already have one. Check first, in the container shell:
 
@@ -253,7 +235,7 @@ You may already have one. Check first, in the container shell:
 printenv TF_VAR_stage0_tailscale_auth_key | cut -c1-16   # tskey-auth-... , or nothing if unset
 ```
 
-Set means step 11 has nothing to do here. Either way, open the [Keys](https://console.tailscale.com/admin/settings/keys) page and find the key behind it, or the stage 1 `tailscale_auth_key` if that is all you have. What you do next depends on the row:
+Set means step 10 has nothing to do here. Either way, open the [Keys](https://console.tailscale.com/admin/settings/keys) page and find the key behind it, or the stage 1 `tailscale_auth_key` if that is all you have. What you do next depends on the row:
 
 | In the console | Action |
 |---|---|
@@ -280,9 +262,9 @@ Otherwise generate one in the admin console, tagged `tag:k8s-node`, expiry **1 d
 
 Use a **single-use** key unless you are provisioning more than one node in the same apply. One key is shared by every node in an apply, and a reusable key tagged `tag:k8s-node` mints cluster nodes for whoever steals it.
 
-### 11. Load the secrets into Bitwarden
+### 10. Load the secrets into Bitwarden
 
-Four secrets. Full reference in [Bitwarden secrets](../operations/bitwarden-secrets.md); this is the shape of the two awkward ones.
+Four secrets. Full reference in [Bitwarden secrets](../operations/bitwarden-secrets.md); this is the shape of the two awkward ones. The state backend secrets are separate and are set up once, see [State backend](../operations/state-backend.md).
 
 Run these **on the host**, where step 6 wrote the key. `bws` is installed in the container too, but the commands below read `~/.oci/oci_api_key.pem`, and `scripts/docker-run.sh` mounts only `~/.ssh` from the host. Load the Bitwarden ids first:
 
@@ -320,20 +302,20 @@ print(json.dumps({"account1": pathlib.Path.home().joinpath(".oci/oci_api_key.pem
 ')" "$BWS_PROJECT_ID"
 ```
 
-Then the remaining two, skipping the auth key if step 10 already copied it:
+Then the remaining two, skipping the auth key if step 9 already copied it:
 
 ```bash
 bws secret create TF_VAR_stage0_ssh_public_key     "$(cat ~/.ssh/id_rsa.pub)" "$BWS_PROJECT_ID"
 bws secret create TF_VAR_stage0_tailscale_auth_key "tskey-auth-..."           "$BWS_PROJECT_ID"
 ```
 
-### 12. Confirm the credentials work
+### 11. Confirm the credentials work
 
 Re-enter the container so the new secrets are injected, then plan. This costs nothing and touches no capacity:
 
 ```bash
 task docker:exec
-task stage0:terraform:plan
+task stage0:opentofu:plan
 ```
 
 A clean plan proves the signing key, the OCIDs and the policy are all correct. Three failures are common and each names its own cause:
@@ -370,7 +352,7 @@ Terraform creates the instance and hands it a cloud-init payload. Everything bel
 
 ```mermaid
 flowchart TD
-    apply["terraform apply<br/>renders cloud-init,<br/>auth key inside user_data"]
+    apply["tofu apply<br/>renders cloud-init,<br/>auth key inside user_data"]
     files["write_files<br/>iptables rules.v4,<br/>sshd 00-hardening.conf,<br/>auth key to /run at 0600"]
     trap["runcmd begins<br/>EXIT trap registered to delete the key"]:::shared
     firewall["iptables-restore, then UFW<br/>deny incoming,<br/>allow 22 on tailscale0 only"]:::danger
@@ -419,7 +401,7 @@ Egress is left wide open on purpose. A Kubernetes node needs registries, apt and
 | Volume encryption | OCI encrypts block volumes at rest with Oracle-managed keys by default. Customer-managed keys need Vault, which is not free tier |
 | Auth key handling | Kept out of argv and out of the cloud-init log. The file on tmpfs is deleted whether the join worked or not, but the copy inside `user_data` is readable from IMDS for the life of the instance, per the row above. Mechanism in [How cloud-init builds the node](#how-cloud-init-builds-the-node) |
 | Tailscale install | The signed apt repository, not `install.sh` piped to a shell, matching how stage 1's `tailscale_node` role installs it |
-| Image pinning | `source_id` is updatable for Linux images, so an unpinned image would let a newer Canonical publish replace the boot volume of an already-joined node in place. `ignore_changes` blocks that; re-image deliberately with `terraform apply -replace=...`, which shows the destroy and create in the plan first |
+| Image pinning | `source_id` is updatable for Linux images, so an unpinned image would let a newer Canonical publish replace the boot volume of an already-joined node in place. `ignore_changes` blocks that; re-image deliberately with `tofu apply -replace=...`, which shows the destroy and create in the plan first, then run `task stage0:opentofu:backup` |
 
 !!! warning "One auth key is shared by every node in an apply"
 
@@ -429,10 +411,10 @@ Egress is left wide open on purpose. A Kubernetes node needs registries, apt and
 
 Always Free A1 capacity is frequently unavailable, worst on accounts that have not been upgraded to pay as you go. Oracle returns "Out of host capacity" and `apply` can fail for days.
 
-`scripts/oci-apply-retry.sh` loops `terraform apply` on exactly that string, with a bounded attempt count and a wait between attempts, and logs every attempt so a silent give-up is impossible. Any other failure aborts immediately, because retrying a bad credential or an over-quota plan just burns attempts.
+`scripts/oci-apply-retry.sh` loops `tofu apply` on exactly that string, with a bounded attempt count and a wait between attempts, and logs every attempt so a silent give-up is impossible. Any other failure aborts immediately, because retrying a bad credential or an over-quota plan just burns attempts.
 
 ```bash
-task stage0:terraform:apply:retry
+task stage0:opentofu:apply:retry
 ```
 
 Tune with `OCI_APPLY_MAX_ATTEMPTS` and `OCI_APPLY_SLEEP_SECONDS`, defaulting to 30 attempts five minutes apart.

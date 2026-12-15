@@ -88,7 +88,7 @@ flowchart TD
 
 !!! note "The `auth` edge is the awkward one"
 
-    `auth` depends on `monitoring`, and `monitoring` depends on `logging`, so enabling OAuth2 pulls the whole observability stack into the critical path of the apply. That is why the first `terraform apply` on a fresh cluster takes so long: cert issuance and Longhorn volume creation both sit upstream of it.
+    `auth` depends on `monitoring`, and `monitoring` depends on `logging`, so enabling OAuth2 pulls the whole observability stack into the critical path of the apply. That is why the first `tofu apply` on a fresh cluster takes so long: cert issuance and Longhorn volume creation both sit upstream of it.
 
 ## Gated modules and the DAG
 

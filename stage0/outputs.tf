@@ -5,7 +5,7 @@ output "worker_hosts_json_entries" {
   value       = module.oci_freetier_account1.worker_hosts_json_entries
 }
 
-# Re-exported because only root outputs reach `terraform output`; left in the module alone
+# Re-exported because only root outputs reach `tofu output`; left in the module alone
 # it would be unreadable.
 output "public_ips" {
   description = "Ephemeral public IPs keyed by node name. Present for egress via the internet gateway; nothing is reachable on them unless stage0_ssh_ingress_cidrs opens TCP/22."

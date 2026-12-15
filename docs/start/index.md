@@ -23,7 +23,7 @@ flowchart LR
 
 !!! tip "Everything runs in a container"
 
-    You do not install kubectl, helm, terraform or ansible on your machine. `task docker:build` builds an Alpine image with all of them pinned, and `task docker:exec` drops you into it. The only things you need locally are Docker and [Task](https://taskfile.dev/).
+    You do not install kubectl, helm, OpenTofu or ansible on your machine. `task docker:build` builds an Alpine image with all of them pinned, and `task docker:exec` drops you into it. The only things you need locally are Docker and [Task](https://taskfile.dev/).
 
 !!! warning "Read this before Stage 1"
 

@@ -32,6 +32,7 @@
       environment:
         INSTALL_K3S_SKIP_START: "true"
         INSTALL_K3S_VERSION: "{{ k3s_version }}"
+      register: k3s_server_install
       changed_when:
         - k3s_server_installed_k3s_version is not defined
           or k3s_server_installed_k3s_version is version(k3s_version, '<')
@@ -90,7 +91,8 @@
       ansible.builtin.systemd_service:
         name: k3s
         daemon_reload: true
-        state: started
+        # A running server keeps the old binary until it restarts.
+        state: "{{ 'restarted' if k3s_server_install is changed else 'started' }}"
         enabled: true
 
     - name: Pause to allow first server startup
@@ -161,10 +163,13 @@
         mode: "0644"
 
     - name: Enable and check K3s service
+      # One at a time, so an upgrade restart never costs etcd its quorum.
+      throttle: 1
       ansible.builtin.systemd_service:
         name: k3s
         daemon_reload: true
-        state: started
+        # A running server keeps the old binary until it restarts.
+        state: "{{ 'restarted' if k3s_server_install is changed else 'started' }}"
         enabled: true
 
     - name: Verify that all server nodes joined

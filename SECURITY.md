@@ -41,7 +41,8 @@ This project implements the following security measures:
 
 ### Secrets Management
 
-- Secrets are stored in Terraform Cloud variables, never in the repository
+- Secrets are stored in Bitwarden Secrets Manager, never in the repository
+- State is encrypted before it leaves the machine
 - `.env` files are gitignored
 - Pre-commit hooks scan for accidentally committed secrets (gitleaks)
 

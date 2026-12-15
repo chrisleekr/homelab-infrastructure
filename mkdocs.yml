@@ -176,6 +176,7 @@ nav:
       - Oracle free tier worker: operations/oracle-free-tier-worker.md
       - Monitoring a host outside the cluster: operations/external-host-node-exporter.md
       - Bitwarden secrets: operations/bitwarden-secrets.md
+      - State backend: operations/state-backend.md
       - Troubleshooting: operations/troubleshooting.md
   - Reference:
       - reference/index.md

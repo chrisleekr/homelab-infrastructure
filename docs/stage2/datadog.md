@@ -98,7 +98,7 @@ sequenceDiagram
 
 ### 2. Enable Module
 
-Set in Terraform Cloud or `.env`:
+Set in Bitwarden or `.env`:
 
 ```bash
 TF_VAR_datadog_enable=true
@@ -111,7 +111,7 @@ TF_VAR_datadog_app_key="your-app-key"
 ### 3. Deploy
 
 ```bash
-task stage2:terraform:apply
+task stage2:opentofu:apply
 ```
 
 ### 4. Verify in Datadog Console

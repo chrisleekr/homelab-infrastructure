@@ -68,12 +68,11 @@ else
   echo "ansible is already installed."
 fi
 
-if ! command -v terraform &>/dev/null; then
-  echo "terraform is not installed. Installing terraform..."
-  brew tap hashicorp/tap
-  brew install hashicorp/tap/terraform
+if ! command -v tofu &>/dev/null; then
+  echo "OpenTofu is not installed. Installing it..."
+  brew install opentofu
 else
-  echo "terraform is already installed."
+  echo "OpenTofu is already installed."
 fi
 
 if ! command -v tflint &>/dev/null; then

@@ -8,7 +8,7 @@ Thank you for your interest in contributing to this project. This document provi
 
 - Docker installed on your machine
 - SSH key configured for server access
-- Terraform Cloud account (for state management)
+- Access to the secrets manager and the remote state backend
 
 ### Setup
 

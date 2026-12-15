@@ -45,7 +45,7 @@ There is no way back into it. UFW closes before Tailscale is installed and the a
 
 ### `stage0_oci_accounts must contain an account1 entry`
 
-The top-level key in `TF_VAR_stage0_oci_accounts` is not exactly `account1`, or that secret did not inject. `stage0/providers.tf` looks the key up by that literal. A missing secret rather than a mis-keyed one reads `No value for required variable` instead. See [Confirm the credentials work](../stage0/oci-freetier.md#12-confirm-the-credentials-work).
+The top-level key in `TF_VAR_stage0_oci_accounts` is not exactly `account1`, or that secret did not inject. `stage0/providers.tf` looks the key up by that literal. A missing secret rather than a mis-keyed one reads `No value for required variable` instead. See [Confirm the credentials work](../stage0/oci-freetier.md#11-confirm-the-credentials-work).
 
 ## Stage 1: Ansible
 
@@ -130,21 +130,22 @@ kubectl get crd servicemonitors.monitoring.coreos.com
 Run the normal Stage 2 plan. If Terraform proposes creating or repairing `module.kubernetes.helm_release.prometheus_operator_crds`, review the plan and run the normal apply:
 
 ```bash
-task stage2:terraform:plan
-task stage2:terraform:apply
+task stage2:opentofu:plan
+task stage2:opentofu:apply
 ```
 
 If Helm reports the release as deployed but the CRD remains missing and the normal plan proposes no repair, confirm that Terraform state tracks the release:
 
 ```bash
-terraform -chdir=stage2 state show module.kubernetes.helm_release.prometheus_operator_crds
+tofu -chdir=stage2 state show module.kubernetes.helm_release.prometheus_operator_crds
 ```
 
-If the state lookup succeeds, preview and apply an explicit replacement of only the CRD release:
+If the state lookup succeeds, preview and apply an explicit replacement of only the CRD release. A direct `tofu apply` skips the state backup, so run the last command even if the apply fails:
 
 ```bash
-terraform -chdir=stage2 plan -replace=module.kubernetes.helm_release.prometheus_operator_crds
-terraform -chdir=stage2 apply -replace=module.kubernetes.helm_release.prometheus_operator_crds
+tofu -chdir=stage2 plan -replace=module.kubernetes.helm_release.prometheus_operator_crds
+tofu -chdir=stage2 apply -replace=module.kubernetes.helm_release.prometheus_operator_crds
+task stage2:opentofu:backup
 ```
 
 The release retains surviving CRDs through `helm.sh/resource-policy=keep` and adopts them again through `take_ownership=true`. Do not delete a Prometheus Operator CRD to repair this error because deleting a CRD also deletes every custom resource stored under it.
@@ -169,16 +170,9 @@ kubectl edit -nminio-tenant pvc data2-minio-tenant-pool-0-0
 kubectl edit -nminio-tenant pvc data3-minio-tenant-pool-0-0
 ```
 
-### Terraform state lock
+### State lock
 
-If Terraform reports a state lock error:
-
-```bash
-cd stage2
-terraform force-unlock <lock-id>
-```
-
-**Note:** Only use this if you're certain no other process is running Terraform.
+If `tofu` reports an error acquiring the state lock, confirm nothing is running, then follow [Stuck lock](state-backend.md#stuck-lock).
 
 ### Docker push to GitLab registry fails with 500 Internal Server Error
 

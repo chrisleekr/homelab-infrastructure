@@ -6,7 +6,7 @@ This repo loads all secrets and configuration from **Bitwarden Secrets Manager**
 
 - Secret **values** never sit in a file on disk. The gitignored `.env` holds just the access token.
 - One central store, rotatable and revocable, shared across machines.
-- `bws run` injects each secret as an environment variable named exactly as the secret, so Terraform (`TF_VAR_*`, `TF_TOKEN_app_terraform_io`) and Ansible (`lookup('env', ...)`) work unchanged.
+- `bws run` injects each secret as an environment variable named exactly as the secret, so OpenTofu (`TF_VAR_*`, `AWS_*` for the state backend) and Ansible (`lookup('env', ...)`) work unchanged.
 
 ## How it works
 
@@ -14,7 +14,7 @@ When you enter the container (`task docker:exec`), `scripts/container/root/.bash
 
 1. Reads `BWS_ACCESS_TOKEN` (+ `BWS_PROJECT_ID`) from the mounted `/srv/.env`.
 2. Re-runs bash under `bws run --project-id <id> -- bash`, which authenticates to Bitwarden cloud and injects every secret in the project as a native environment variable.
-3. A `BWS_LOADED` guard prevents the re-run from recursing. Inside the injected shell the access token is unset, so it is not inherited by terraform/ansible or any subprocess.
+3. A `BWS_LOADED` guard prevents the re-run from recursing. Inside the injected shell the access token is unset, so it is not inherited by OpenTofu, Ansible or any subprocess.
 
 If Bitwarden is unreachable or the token is bad, you still get a plain (secret-less) shell with a warning, not a lockout. `BWS_SKIP=1` bypasses the auto-load entirely.
 
@@ -27,7 +27,7 @@ bws-load        # clears the guard and re-execs bash, pulling the latest secrets
 For a one-off command with secrets injected (host or CI, non-interactive), wrap it with `bws run`:
 
 ```bash
-bws run --project-id <id> -- terraform -chdir=stage2 plan
+bws run --project-id <id> -- tofu -chdir=stage2 plan
 ```
 
 > **Important:** Bitwarden **cloud** is required. Vaultwarden does **not** implement Secrets Manager. The free tier covers this repo (unlimited secrets, 3 projects, 3 machine accounts).
@@ -94,17 +94,20 @@ bws secret create TF_VAR_prometheus_grafana_domain "grafana.chrislee.local" "$BW
 
 > JSON values (`worker_hosts_json`, `worker_default_taints`) are stored **raw**, with no `\"` escaping. `bws run` injects them natively, which is why the old godotenv escaping rule is gone.
 
-> Never name a secret after a shell-sensitive variable (`PATH`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `BASH_ENV`, `ENV`, `IFS`). These are injected into the shell and can enable code execution. Only the documented `TF_VAR_*`, `TF_TOKEN_*`, and lowercase config names below are expected.
+> Never name a secret after a shell-sensitive variable (`PATH`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `BASH_ENV`, `ENV`, `IFS`). These are injected into the shell and can enable code execution. Only the documented `TF_VAR_*`, `AWS_*`, and lowercase config names below are expected.
 
 ## 5. Variable reference
 
 **Every** variable from the old `.env.sample` becomes a secret in the project (name = env var). 🔑 marks sensitive values; the rest is config. Store literal values. Example values use the old template defaults, so substitute your own. **Gate** = only needed when that module's `*_enable` flag is `true`.
 
-### Global / Terraform Cloud
+### Global and state backend
 
 | Variable | | Value / how to obtain | Purpose |
 |---|---|---|---|
-| `TF_TOKEN_app_terraform_io` | 🔑 | Terraform Cloud → User Settings → Tokens | Auth to Terraform Cloud remote state; needed before `terraform init` |
+| `AWS_ENDPOINT_URL_S3` | 🔑 | Object storage provider | State backend endpoint |
+| `AWS_ACCESS_KEY_ID` | 🔑 | Object storage provider, limited to the state bucket | State backend credential |
+| `AWS_SECRET_ACCESS_KEY` | 🔑 | Same access key | State backend credential |
+| `TF_VAR_state_passphrase` | 🔑 | Generate a random one, at least 32 characters | State encryption. See [State backend](state-backend.md) before changing it |
 | `host_machine_architecture` | | `amd64` (or `arm64`) | Build/target architecture |
 | `domain_host` | | `chrislee.local` | Base domain all service hostnames derive from |
 
@@ -253,7 +256,7 @@ Stage 0 has no `hostname_prefix`. Each node key in `stage0_oci_accounts` is the 
 | `TF_VAR_prometheus_blackbox_http_targets` | | raw JSON object, e.g. `{"app": "https://app.example.com/healthz"}` | URLs the Blackbox exporter fetches, each as target `https-<name>`. Empty adds no HTTP probes beyond `https-google` |
 | `TF_VAR_prometheus_node_exporter_external_targets` | | raw JSON list, e.g. `["<host>:9100"]` | node_exporter on hosts outside the cluster. See [Monitoring a host outside the cluster](external-host-node-exporter.md) |
 
-The channel name carries no leading `#`. The values template adds it, so `#notification` renders as `##notification` and every `chat.postMessage` fails with `channel_not_found`. `terraform plan` rejects a leading `#` rather than applying it.
+The channel name carries no leading `#`. The values template adds it, so `#notification` renders as `##notification` and every `chat.postMessage` fails with `channel_not_found`. `tofu plan` rejects a leading `#` rather than applying it.
 
 ### Stage 2: Logging / Elasticsearch / Kibana
 
@@ -418,8 +421,8 @@ task docker:exec                      # enter the container; .bashrc auto-inject
 
 # inside the container:
 echo "$TF_VAR_prometheus_grafana_domain"     # -> grafana.chrislee.local (flattened, not ${domain_host})
-task stage2:terraform:plan                   # authenticates via TF_TOKEN_app_terraform_io
+task stage2:opentofu:plan                    # reads the remote state
 task stage1:ansible:ping                     # reaches the cluster via injected SSH vars
 ```
 
-Run secret-consuming tasks **inside the container**. Host-side terraform is only for no-secret ops (`terraform providers lock`, `init -backend=false`, `fmt`, `validate`). For CI/scripted runs, call `bws run -- <command>` directly, since `.bashrc` only auto-loads for interactive shells.
+Run secret-consuming tasks **inside the container**. Host-side OpenTofu is only for no-secret ops (`tofu providers lock`, `init -backend=false`, `fmt`, `validate`). For CI/scripted runs, call `bws run -- <command>` directly, since `.bashrc` only auto-loads for interactive shells.

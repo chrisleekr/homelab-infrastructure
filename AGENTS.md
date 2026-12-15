@@ -53,7 +53,7 @@ Default to terse. Comments and docs explain WHY; the code already shows WHAT. Pr
 
 | Type | Location |
 | ------ | ---------- |
-| Container tools (kubectl, helm, terraform) | `Dockerfile` ARG statements |
+| Container tools (kubectl, helm, OpenTofu) | `Dockerfile` ARG statements |
 | Kubernetes components (kubeadm, containerd, cilium) | `stage1/inventories/inventory.yml` |
 | Helm chart versions | Individual `helm_release` resources in `stage2/*/` |
 
@@ -61,7 +61,8 @@ Default to terse. Comments and docs explain WHY; the code already shows WHAT. Pr
 
 - **GitLab AMD64 only**: Check `host_machine_architecture` variable; GitLab skipped on ARM64
 - **Module dependencies**: Defined in `stage2/main.tf` - respect `depends_on` chains
-- **stage0 is optional**: a separate root, one Terraform Cloud workspace `homelab-stage0` holding every cloud account, each selected in code by an aliased provider and a module block. A LAN-only cluster never runs it. New Terraform directories need a committed `.terraform.lock.hcl` covering every platform that stage locks (stage0 locks three, including `linux_arm64`)
+- **stage0 is optional**: a separate root, one state holding every cloud account, each selected in code by an aliased provider and a module block. A LAN-only cluster never runs it. New Terraform directories need a committed `.terraform.lock.hcl` covering `darwin_arm64`, `linux_amd64` and `linux_arm64`
+- **State**: OpenTofu (`tofu`) with encrypted remote state, see docs/operations/state-backend.md
 - **Validation**: Always run `task precommit` before suggesting commits
 - **Secrets**: Never hardcode; store in Bitwarden Secrets Manager (see docs/operations/bitwarden-secrets.md), injected at runtime; `.env` holds only the bws bootstrap values, `BWS_ACCESS_TOKEN` and the optional `BWS_PROJECT_ID`
 - **Pre-commit hooks**: ansible-lint, terraform_fmt, terraform_validate, trivy, gitleaks

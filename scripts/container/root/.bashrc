@@ -16,7 +16,7 @@ NOCOLOR="\033[0m"
 # each injected shell would re-run `bws run -- bash` forever.
 if [ -n "$BWS_LOADED" ]; then
   # Inside the injected child shell: the access token has served its purpose. Drop it so it is
-  # not inherited by terraform/ansible or any subprocess (limits the read-scoped credential's
+  # not inherited by OpenTofu, Ansible or any subprocess (limits the read-scoped credential's
   # blast radius). The injected TF_VAR_*/config secrets stay.
   unset BWS_ACCESS_TOKEN
 elif [ -z "$BWS_SKIP" ] && [[ $- == *i* ]]; then
@@ -57,23 +57,6 @@ if [ -f ~/.kube/config ]; then
   kubectl config use-context "$KUBECTL_CONTEXT"
 fi
 
-# Check terraform status
-function terraform_status() {
-  DIR="$(pwd)"
-
-  # Check if the folder contains the file "backend.tf"
-  if [ -f "$DIR/backend.tf" ]; then
-    TERRAFORM_WORKSPACE="$(terraform workspace show)"
-    if [ "$TERRAFORM_WORKSPACE" == "default" ]; then
-      echo "\[$CYAN\][Terraform: \[$RED\]${TERRAFORM_WORKSPACE^^}\[$CYAN\]]"
-    else
-      echo "\[$CYAN\][Terraform: \[$GREEN\]${TERRAFORM_WORKSPACE^^}\[$CYAN\]]"
-    fi
-  else
-    echo "[Terraform: N/A]"
-  fi
-}
-
 # Check Ansible status
 function ansible_status() {
   DIR="$(pwd)"
@@ -105,10 +88,6 @@ function display_ps1() {
   # Show date/time
   MESSAGE+="\[$BLUE\][\D{%F %T}]" # Time
 
-  MESSAGE+="\[$NOCOLOR\]-"
-
-  # Show Terraform
-  MESSAGE+=$(terraform_status)
   MESSAGE+="\[$NOCOLOR\]-"
 
   # Show Ansible

@@ -2,7 +2,7 @@
 #
 # End-to-end tests for scripts/oci-apply-retry.sh.
 #
-# Runs the real script with stubbed `terraform` and `oci` on PATH. Testing the functions in
+# Runs the real script with stubbed `tofu` and `oci` on PATH. Testing the functions in
 # isolation is what let two bugs ship: a wait that overshot its budget because it summed
 # sleeps instead of tracking a deadline, and a bare `return` after a false `(( ))` that
 # aborted the whole script under set -e on the normal end-of-wait path. Both only appear
@@ -20,10 +20,10 @@ trap 'rm -rf "${STUB_DIR}"' EXIT
 FAILURES=0
 
 # Fails the way Oracle does, so the default stub exercises the capacity retry branch.
-cat >"${STUB_DIR}/terraform" <<'STUB'
+cat >"${STUB_DIR}/tofu" <<'STUB'
 #!/bin/bash
 case "$1" in
-  init|workspace) exit 0 ;;
+  init) exit 0 ;;
   apply) echo "| Error: 500-InternalError, Out of host capacity."; exit 1 ;;
 esac
 exit 0
@@ -71,10 +71,10 @@ STUB
 
 # A non-capacity failure. The script must abort on it rather than burn every attempt.
 mkdir -p "${STUB_DIR}/authfail"
-cat >"${STUB_DIR}/authfail/terraform" <<'STUB'
+cat >"${STUB_DIR}/authfail/tofu" <<'STUB'
 #!/bin/bash
 case "$1" in
-  init|workspace) exit 0 ;;
+  init) exit 0 ;;
   apply) echo "| Error: 401-NotAuthenticated, The required information to complete authentication was not provided."; exit 1 ;;
 esac
 exit 0
@@ -82,10 +82,10 @@ STUB
 
 # Out of capacity once, then succeeds. Pins PIPESTATUS in both directions in one run.
 mkdir -p "${STUB_DIR}/flaky"
-cat >"${STUB_DIR}/flaky/terraform" <<STUB
+cat >"${STUB_DIR}/flaky/tofu" <<STUB
 #!/bin/bash
 case "\$1" in
-  init|workspace) exit 0 ;;
+  init) exit 0 ;;
   apply)
     if [[ -f "${STUB_DIR}/flaky/.tried" ]]; then echo "Apply complete!"; exit 0; fi
     touch "${STUB_DIR}/flaky/.tried"
@@ -110,12 +110,12 @@ STUB
 mkdir -p "${STUB_DIR}/no-oci"
 
 for d in authfail flaky denied no-oci; do
-  [[ -e "${STUB_DIR}/${d}/terraform" ]] || cp "${STUB_DIR}/terraform" "${STUB_DIR}/${d}/terraform"
+  [[ -e "${STUB_DIR}/${d}/tofu" ]] || cp "${STUB_DIR}/tofu" "${STUB_DIR}/${d}/tofu"
   [[ -e "${STUB_DIR}/${d}/oci" ]] || cp "${STUB_DIR}/oci" "${STUB_DIR}/${d}/oci"
 done
 rm -f "${STUB_DIR}/no-oci/oci"
 # After every stub exists: the copies above inherit the source's mode, which is 644 until now.
-chmod +x "${STUB_DIR}"/terraform "${STUB_DIR}"/oci "${STUB_DIR}"/*/terraform "${STUB_DIR}"/*/oci
+chmod +x "${STUB_DIR}"/tofu "${STUB_DIR}"/oci "${STUB_DIR}"/*/tofu "${STUB_DIR}"/*/oci
 
 ACCOUNTS_JSON='{"account1":{"region":"ap-sydney-1","tenancy_ocid":"ocid1.tenancy.oc1..t","user_ocid":"ocid1.user.oc1..u","fingerprint":"aa:bb","nodes":{"n1":{"ocpus":2,"memory_gbs":12}}}}'
 export TF_VAR_stage0_oci_accounts="${ACCOUNTS_JSON}"
@@ -172,7 +172,7 @@ check() {
   local label=$1 want_rc=$2 want_arm=$3 want_gap=$4 want_attempts=$5 want_final=$6 path=$7
   shift 7
   local out rc arm gap attempts
-  out=$(env PATH="${path}" "$@" "${SCRIPT}" homelab-stage0 2>&1)
+  out=$(env PATH="${path}" "$@" "${SCRIPT}" 2>&1)
   rc=$?
   arm=$(grep -q "pre-check armed" <<<"${out}" && echo ON || echo OFF)
   gap=$(attempt_gap "${out}")
@@ -222,7 +222,7 @@ check "camelCase response parses" 1 ON 1 2 "gave up after 2 attempts" \
 check "non-capacity error aborts at once" 1 ON - 1 "not retrying" \
   "${STUB_DIR}/authfail:${PATH}" OCI_APPLY_MAX_ATTEMPTS=3 OCI_APPLY_SLEEP_SECONDS=2
 
-# The success path, which pins PIPESTATUS[0]: reading tee's status instead of terraform's
+# The success path, which pins PIPESTATUS[0]: reading tee's status instead of tofu's
 # would either declare victory on every failure or never stop retrying.
 check "succeeds on a later attempt" 0 ON 2 2 "applied on attempt 2" \
   "${STUB_DIR}/flaky:${PATH}" OCI_APPLY_MAX_ATTEMPTS=3 OCI_APPLY_SLEEP_SECONDS=2
@@ -272,7 +272,7 @@ fi
 # hundreds of polls follow.
 : >"${STUB_COUNT}"
 degraded=$(env PATH="${STUB_DIR}:${PATH}" OCI_APPLY_MAX_ATTEMPTS=2 OCI_APPLY_SLEEP_SECONDS=6 \
-  OCI_CAPACITY_POLL_SECONDS=1 STUB_FAIL_AFTER=2 "${SCRIPT}" homelab-stage0 2>&1)
+  OCI_CAPACITY_POLL_SECONDS=1 STUB_FAIL_AFTER=2 "${SCRIPT}" 2>&1)
 banners=$(grep -c 'capacity report unusable' <<<"${degraded}")
 if [[ "${banners}" == "1" ]]; then
   pass "mid-run report failure warns once"
@@ -321,7 +321,7 @@ DEFAULTS
 check_precheck_banner() {
   local label=$1 needle=$2 out
   shift 2
-  out=$(env PATH="${STUB_DIR}:${PATH}" OCI_APPLY_MAX_ATTEMPTS=1 "$@" "${SCRIPT}" homelab-stage0 2>&1)
+  out=$(env PATH="${STUB_DIR}:${PATH}" OCI_APPLY_MAX_ATTEMPTS=1 "$@" "${SCRIPT}" 2>&1)
   if grep -qF "${needle}" <<<"${out}"; then
     pass "${label}"
   else
@@ -347,7 +347,7 @@ check_precheck_banner "non-numeric shape is rejected" "pre-check unavailable" \
 # `sleep` and abort the run minutes in, under set -e, with sleep's error rather than ours.
 for var in OCI_APPLY_MAX_ATTEMPTS OCI_APPLY_SLEEP_SECONDS OCI_CAPACITY_POLL_SECONDS; do
   for bad in 0 -1 abc; do
-    env PATH="${STUB_DIR}:${PATH}" "${var}=${bad}" "${SCRIPT}" homelab-stage0 >/dev/null 2>&1
+    env PATH="${STUB_DIR}:${PATH}" "${var}=${bad}" "${SCRIPT}" >/dev/null 2>&1
     rc=$?
     if [[ "${rc}" -eq 2 ]]; then
       pass "${var}=${bad} rejected"

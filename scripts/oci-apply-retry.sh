@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Applies one stage0 workspace, retrying while Oracle reports out of host capacity.
+# Applies stage0, retrying while Oracle reports out of host capacity.
 #
 # Always Free A1 capacity is frequently unavailable in a home region, and the failure is
 # transient rather than a configuration error, so it is the one condition worth looping
@@ -8,12 +8,6 @@
 # plan just burns attempts.
 
 set -euo pipefail
-
-WORKSPACE="${1:-}"
-if [[ -z "${WORKSPACE}" ]]; then
-  echo "usage: $0 <stage0-workspace-name>" >&2
-  exit 2
-fi
 
 # Overridable so a long unattended run and a quick check use the same script.
 MAX_ATTEMPTS="${OCI_APPLY_MAX_ATTEMPTS:-30}"
@@ -164,8 +158,7 @@ wait_before_retry() {
 # against the caller's CDPATH and echo the directory it picked onto stdout.
 CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../stage0"
 
-terraform init -input=false
-terraform workspace select "${WORKSPACE}"
+tofu init -input=false
 
 LOG=$(mktemp)
 trap 'rm -f "${LOG}"' EXIT
@@ -180,13 +173,13 @@ else
 fi
 
 for ((attempt = 1; attempt <= MAX_ATTEMPTS; attempt++)); do
-  echo "==> attempt ${attempt}/${MAX_ATTEMPTS} on workspace ${WORKSPACE} at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  echo "==> attempt ${attempt}/${MAX_ATTEMPTS} at $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
   # Tee rather than capture: the operator sees progress live, and the copy is what the
   # capacity test reads. set +e because a failed apply is the expected path here, and
-  # PIPESTATUS because the pipe to tee would otherwise mask terraform's exit code.
+  # PIPESTATUS because the pipe to tee would otherwise mask tofu's exit code.
   set +e
-  terraform apply -input=false -auto-approve 2>&1 | tee "${LOG}"
+  tofu apply -input=false -auto-approve 2>&1 | tee "${LOG}"
   status="${PIPESTATUS[0]}"
   set -e
 

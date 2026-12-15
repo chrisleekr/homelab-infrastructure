@@ -39,7 +39,7 @@ Enable the module with `cloudflare_tunnel_enable = true` (top-level variable, de
 
 Dashboard > Zero Trust > Networks > Tunnels > Create a tunnel > `cloudflared` > name it > Save. On the install screen, copy the value after `--token` (the long `eyJ...` string). Set it via `TF_VAR_cloudflare_tunnel_token`.
 
-The token is marked `sensitive` and passed via Helm `set_sensitive`, so it stays out of plan/apply output. It is still written to Terraform state in cleartext. Keep state on an encrypted, access-controlled backend.
+The token is marked `sensitive` and passed via Helm `set_sensitive`, so it stays out of plan/apply output. It is still written to the Stage 2 state. The state is encrypted at rest, but anyone who can decrypt it can read the token.
 
 ## Chart
 

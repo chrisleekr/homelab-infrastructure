@@ -77,7 +77,7 @@ xargs kubectl -n longhorn-system delete volumes.longhorn.io < kubecost-pvs.txt
 The bucket named by `minio_bucket_name` must exist before apply. It is provisioned by the MinIO tenant via `minio_tenant_default_buckets` in `stage2/variables.tf`.
 
 ```bash
-task stage2:terraform:apply
+task stage2:opentofu:apply
 ```
 
 Then browse to `https://cost.chrislee.local` (or your configured `kubecost_ingress_host`).

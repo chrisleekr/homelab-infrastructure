@@ -106,7 +106,7 @@ To force full reconciliation, detach every volume first, then re-apply:
 kubectl scale deploy/<app> --replicas=0 -n <namespace>   # detach the workloads
 kubectl -n longhorn-system get volumes.longhorn.io \
   -o custom-columns=NAME:.metadata.name,STATE:.status.state   # all must read "detached"
-# terraform apply, then scale back up
+# task stage2:opentofu:apply, then scale back up
 ```
 
 ## Resources Created
