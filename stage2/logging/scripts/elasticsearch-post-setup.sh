@@ -20,31 +20,12 @@ echo "ElasticSearch is ready"
 
 ls -al /scripts
 
-# Delete existing index filebeat-custom if it exists
+# A plain index of this name, written before the template existed, would block the data stream.
+# Elasticsearch refuses this call once the name is a data stream, so a rerun keeps the logs.
 curl -k -X DELETE \
   -u "elastic:$ELASTIC_PASSWORD" \
   "$ELASTICSEARCH_URL/filebeat-custom" \
   --fail || true
-
-# # Delete existing data stream if it exists
-curl -k -X DELETE \
-  -u "elastic:$ELASTIC_PASSWORD" \
-  "$ELASTICSEARCH_URL/_data_stream/filebeat-custom" \
-  --fail || true
-
-# # Delete existing index template if it exists
-curl -k -X DELETE \
-  -u "elastic:$ELASTIC_PASSWORD" \
-  "$ELASTICSEARCH_URL/_index_template/filebeat-custom" \
-  --fail || true
-
-# # Delete existing ILM policy if it exists
-curl -k -X DELETE \
-  -u "elastic:$ELASTIC_PASSWORD" \
-  "$ELASTICSEARCH_URL/_ilm/policy/filebeat-custom" \
-  --fail || true
-
-# sleep 2
 
 # Create ILM policy
 curl -k -X PUT \

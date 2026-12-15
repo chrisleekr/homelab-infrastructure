@@ -83,7 +83,7 @@ Enabling the setting does **not** remove disks from nodes Longhorn already knows
 
 ### Applying toleration changes
 
-`defaultSettings.taintToleration` is a Longhorn [Danger Zone](https://longhorn.io/docs/1.13.0/references/settings/#danger-zone) setting. Longhorn will not reconcile it into a component that has running engines or replicas, so on a cluster with attached volumes the Setting CR can sit at `APPLIED=false` indefinitely:
+`defaultSettings.taintToleration` is a Longhorn [Danger Zone](https://longhorn.io/docs/1.13.1/references/settings/#danger-zone) setting. Longhorn will not reconcile it into a component that has running engines or replicas, so on a cluster with attached volumes the Setting CR can sit at `APPLIED=false` indefinitely:
 
 ```bash
 kubectl -n longhorn-system get setting taint-toleration
@@ -109,12 +109,19 @@ kubectl -n longhorn-system get volumes.longhorn.io \
 # task stage2:opentofu:apply, then scale back up
 ```
 
+## Filesystem Trim
+
+`kubectl_manifest.recurring_job_filesystem_trim` runs a daily [filesystem trim](https://longhorn.io/docs/1.13.1/nodes-and-volumes/volumes/trim-filesystem/), so Longhorn actual size drops after files are deleted. It is in the `default` group, which covers every volume with no recurring job of its own. A volume given its own job needs `default` or this job added back.
+
+While the `remove-snapshots-during-filesystem-trim` setting is `true`, a trim also marks the latest snapshot chain removed, so do not rely on a manual snapshot surviving the next run.
+
 ## Resources Created
 
 - `kubernetes_namespace.longhorn` - Dedicated namespace (longhorn-system)
 - `data.kubernetes_nodes.control_plane` - Looks up the control-plane node to label
 - `kubernetes_labels.longhorn_default_disk` - Marks the control plane as the storage node
 - `helm_release.longhorn` - Longhorn Helm chart
+- `kubectl_manifest.recurring_job_filesystem_trim` - Daily filesystem trim
 - `null_resource.remove_default` - Removes default StorageClass from local-path
 
 ## Variables

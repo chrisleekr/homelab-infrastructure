@@ -25,7 +25,7 @@ repos:
           - --exclude=mkdocs.yml
         # Uncomment if you need the full Ansible community bundle instead of ansible-core:
         additional_dependencies:
-          - ansible==15.0.0
+          - ansible==15.1.0
 
   # Ordering guard for the kubeadm rolling upgrade. Static parse of the stage1 Ansible
   # tree; ansible-lint cannot see that a drain must follow `kubeadm upgrade node`.
@@ -39,7 +39,7 @@ repos:
         entry: python stage1/tests/test_upgrade_ordering.py
         language: python
         additional_dependencies:
-          - PyYAML==6.0.3
+          - PyYAML==6.0.5
         pass_filenames: false
         files: ^stage1/(site\.yml|roles/kubeadm_(node|server|agent)/|tests/)
 
@@ -52,7 +52,7 @@ repos:
         entry: python scripts/check-docs.py --check
         language: python
         additional_dependencies:
-          - PyYAML==6.0.3
+          - PyYAML==6.0.5
         pass_filenames: false
         # No `files:` filter, deliberately. The typography check reads every
         # tracked text file, so any path-scoped regex would let an em dash in an
@@ -66,7 +66,7 @@ repos:
         entry: python scripts/tests/test_check_docs.py
         language: python
         additional_dependencies:
-          - PyYAML==6.0.3
+          - PyYAML==6.0.5
         pass_filenames: false
         files: ^scripts/(check-docs\.py|tests/test_check_docs\.py)$
 
@@ -151,6 +151,8 @@ repos:
           - --args=--ignorefile=__GIT_WORKING_DIR__/.trivyignore.yaml
           # Ignore generated local state; its tracked source remains under scripts/container.
           - --args=--skip-dirs=__GIT_WORKING_DIR__/container
+          # ansible-lint downloads collections here, and their test charts are not ours to fix.
+          - --args=--skip-dirs=__GIT_WORKING_DIR__/stage1/.ansible
       - id: terraform_tflint
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl

@@ -1,10 +1,10 @@
 # Keep ansible-core within the release series required by ansible.
-ansible==15.0.0
-ansible-core==2.22.0
+ansible==15.1.0
+ansible-core==2.22.1
 kubernetes==37.0.3
-# 2.8.0 fixes CVE-2026-97687 and CVE-2026-97689.
+# 2.8.1 fixes CVE-2026-141412, CVE-2026-141413 and CVE-2026-141414 (HIGH).
 # Reference: https://urllib3.readthedocs.io/en/stable/changelog.html
-urllib3>=2.8.0
+urllib3>=2.8.1
 # Pin cryptography to fix CVE-2026-69247 (HIGH) - Bleichenbacher oracle in PKCS#7
 # EnvelopedData decryption. Supersedes the 49.0.0 pin for CVE-2026-26007.
 # Reference: https://avd.aquasec.com/nvd/cve-2026-69247

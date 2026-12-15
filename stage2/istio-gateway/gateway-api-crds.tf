@@ -15,9 +15,9 @@
 # Refer: https://github.com/kubernetes-sigs/gateway-api/tree/main/config/crd/standard
 #
 # To move to a new Gateway API release: set istio_gateway_api_version, then replace the values in
-# gateway_api_objects with what this prints (terraform fmt fixes the alignment):
+# gateway_api_objects with what this prints (tofu fmt fixes the alignment):
 #
-#   V=v1.6.3; for f in gatewayclasses gateways httproutes listenersets referencegrants vap_safeupgrades; do \
+#   V=v1.7.0; for f in gatewayclasses gateways httproutes listenersets referencegrants vap_safeupgrades; do \
 #     printf '%-16s = "%s"\n' "$f" "$(curl -fsSL \
 #       "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/$V/config/crd/standard/gateway.networking.k8s.io_$f.yaml" \
 #       | shasum -a 256 | cut -d' ' -f1)"; \
@@ -27,12 +27,12 @@ locals {
 
   # Upstream file name stem, mapped to the sha256 of that file at the pinned version.
   gateway_api_objects = {
-    gatewayclasses   = "d32070cb6930273a07c5ca183135712b1918cc140c6d9b6cef441cdf0e562345"
-    gateways         = "905c89d8fefaab9088bf9d0a8d47ebd7ec4e653a914d4bfaa575a7716f07a828"
-    httproutes       = "a89d17ff5ed060fa0eac015524f9252bb291f616412c13ac8cb952ed9c25c5ad"
-    listenersets     = "b81f1771dcd96dfb3bb500e07dafef79a2aa58c4a9b4b366d54ca29e8ecccb5e"
-    referencegrants  = "ff8db85aaacc91fb4096975afb5782540572bf2f04842a258094cd7f50c7f38a"
-    vap_safeupgrades = "66b1d7b2c392c0e4dd4b2950e2af62811f8288a65e50708e2b3d26d4433af84c"
+    gatewayclasses   = "84948a7ebe77da1af85a0520898581eb218eb7a182acea28280382148110b3e6"
+    gateways         = "b6f98824499cc97c358e2db4417487abbd2d4bc02bd9452443fe1f5bbcacfcf3"
+    httproutes       = "ac4c1e0ad475793728a3c599cdac602cc658a633787a2fa568339e98aae93674"
+    listenersets     = "527d450891a654d84e829186e2e14a7d871f39cf5abd169cf6ee77cb8fe508c7"
+    referencegrants  = "47f253203460cfd0d38fb1ba5915cf6f95f04e77b5c4981a4b5941005c472c80"
+    vap_safeupgrades = "e9b337a5a07a62a949a64400741ab8c0b34459f0091e2ac736b4f8a99de89314"
   }
 
   gateway_api_crd_objects = {

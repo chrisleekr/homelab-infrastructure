@@ -974,7 +974,7 @@ variable "cloudflare_tunnel_chart_version" {
 variable "cloudflare_tunnel_image_tag" {
   description = "cloudflared image tag to pin. Empty uses the chart default, which is `latest`. Reference: https://github.com/cloudflare/cloudflared/releases"
   type        = string
-  default     = "2026.11.2" # chart appVersion is "latest", so empty would leave cloudflared unpinned
+  default     = "2026.12.0" # chart appVersion is "latest", so empty would leave cloudflared unpinned
 }
 
 variable "cloudflare_tunnel_replica_count" {
@@ -1043,7 +1043,7 @@ variable "omniroute_gated_admin_suffixes" {
 variable "omniroute_chart_version" {
   description = "omniroute Helm chart version from https://chrisleekr.github.io/helm-charts. The chart version tracks appVersion, so bump it together with omniroute_image_tag"
   type        = string
-  default     = "0.3.4"
+  default     = "0.3.5"
 }
 
 variable "omniroute_image_tag" {

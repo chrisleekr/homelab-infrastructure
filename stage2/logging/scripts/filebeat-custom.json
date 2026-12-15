@@ -370,7 +370,7 @@
     "mappings": {
       "_meta": {
         "beat": "filebeat",
-        "version": "9.5.6"
+        "version": "9.6.0"
       },
       "dynamic_templates": [
         {

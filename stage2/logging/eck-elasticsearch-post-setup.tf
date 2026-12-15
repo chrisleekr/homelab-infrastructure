@@ -30,7 +30,7 @@ resource "kubernetes_config_map_v1" "elasticsearch_setup_script" {
 # │ module.logging[0].data.kubernetes_resource.elasticsearch.
 # │
 # │ This is a bug in the provider, which should be reported in the provider's own issue tracker.
-# $ terraform apply -target=data.kubernetes_resource.elasticsearch
+# $ tofu apply -target=data.kubernetes_resource.elasticsearch
 resource "kubernetes_job_v1" "elasticsearch_post_setup" {
   depends_on = [
     kubernetes_config_map_v1.elasticsearch_setup_script,
@@ -56,7 +56,7 @@ resource "kubernetes_job_v1" "elasticsearch_post_setup" {
       spec {
         container {
           name  = "elasticsearch-post-setup"
-          image = "alpine:3.24.4"
+          image = "alpine:3.25.0"
 
           env {
             name  = "ELASTIC_PASSWORD"
