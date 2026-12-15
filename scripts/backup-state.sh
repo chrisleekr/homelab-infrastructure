@@ -15,7 +15,7 @@ fi
 : "${AWS_ENDPOINT_URL_S3:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
 
 BUCKET_URL="${AWS_ENDPOINT_URL_S3%/}/homelab-tfstate"
-NAME="${STAGE}/$(date -u '+%Y%m%dT%H%M%SZ')-$$.tfstate"
+NAME="${STAGE}/$(date -u '+%Y%m%dT%H%M%SZ')-${RANDOM}${RANDOM}.tfstate"
 LOCAL="${HOME}/tfstate-backup/${NAME}"
 
 # Credentials go through stdin, because command-line arguments are visible in the process list.
