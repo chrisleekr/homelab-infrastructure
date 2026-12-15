@@ -9,8 +9,8 @@ resource "helm_release" "litellm" {
 
   depends_on = [
     kubernetes_namespace_v1.litellm,
-    # Must land before any chart pod is scheduled, or the proxy and the migrations Job start with an
-    # API token mounted.
+    # Must land before any chart pod is scheduled, or one that does not set automount itself would
+    # start with an API token mounted.
     kubernetes_default_service_account_v1.litellm,
     kubernetes_secret_v1.masterkey,
     kubernetes_secret_v1.env,
