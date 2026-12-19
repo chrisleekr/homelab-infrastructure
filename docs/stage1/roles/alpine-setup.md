@@ -18,9 +18,11 @@ Prepares an Alpine Linux worker. It does the work that [`host_setup`](host-setup
 | Check | Why |
 |---|---|
 | Programs get 48-bit addresses | `cilium-envoy` crash-loops on a kernel built with 39-bit addresses, which some arm64 vendor kernels are |
+| `kmod` is installed | BusyBox's `modprobe` cannot check for a module without loading it |
 | Every module in `alpine_setup_kernel_modules` exists | Pod networking, Services, and Longhorn volumes over iSCSI and NFS |
 | No `docker-engine` or `containerd` package | Both own files this repository installs, and Docker would share containerd with Kubernetes |
 | `eudev-netifnames` is not installed, unless `udev` already runs | Its rules rename network cards, so the restart after the switch to `udev` would cut the connection |
+| Tailscale is in iptables mode, if it has already run on the node | Its nftables rules stop Cilium from adding its own. See [`tailscale_node`](tailscale-node.md) |
 
 ## Variables
 

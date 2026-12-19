@@ -199,4 +199,4 @@ Idempotent, by skipping rather than by reconciling. A node that has a `tailscale
 
     Alpine's OpenRC service forces Tailscale into nftables mode. The rules it then writes to the `nat` and `mangle` tables make iptables reject both tables (`table 'nat' is incompatible, use 'nft' tool`). Cilium manages its rules through iptables, so it cannot add them: the node is `Ready`, but its pods cannot reach the API server or any other address outside the pod network. The role sets `firewall_mode="iptables"` in `/etc/conf.d/tailscale` before the first start, which is the mode Ubuntu nodes already use.
 
-    A node that joined in nftables mode needs the line added by hand, then a reboot to clear the old rules.
+    A node that joined in nftables mode needs the line added by hand, then a reboot to clear the old rules. The preflight of `alpine_setup` stops on such a node.

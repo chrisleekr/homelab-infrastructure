@@ -14,6 +14,19 @@
     fail_msg: "Kernel {{ ansible_facts['kernel'] }} gives programs fewer than 48 address bits, so cilium-envoy cannot start. Build it with CONFIG_ARM64_VA_BITS_48=y."
     quiet: true
 
+# BusyBox's modprobe has no -n option, so without kmod the next check would report every module as missing.
+- name: Look for kmod
+  ansible.builtin.command: apk info -e kmod
+  register: alpine_setup_kmod
+  changed_when: false
+  failed_when: false
+
+- name: Assert that kmod is installed
+  ansible.builtin.assert:
+    that: alpine_setup_kmod.rc == 0
+    fail_msg: "kmod is missing, so the kernel modules cannot be checked. Install it with apk add kmod."
+    quiet: true
+
 - name: Check that the kernel has what Kubernetes, Cilium and Longhorn load
   ansible.builtin.command: "modprobe -n {{ item }}"
   loop: "{{ alpine_setup_kernel_modules }}"
@@ -59,4 +72,23 @@
   ansible.builtin.assert:
     that: alpine_setup_udev.stat.exists or alpine_setup_netifnames.stdout | length == 0
     fail_msg: "eudev-netifnames is installed, so starting udev would rename the network cards. Remove it with apk del eudev-netifnames, or switch at the console: setup-devd udev && reboot"
+    quiet: true
+
+- name: Check whether Tailscale has already run on this node
+  ansible.builtin.stat:
+    path: "{{ tailscale_node_state_path }}"
+  register: alpine_setup_tailscale_state
+
+- name: Look for Tailscale's iptables mode
+  ansible.builtin.command: grep -E '^firewall_mode="?iptables' /etc/conf.d/tailscale
+  register: alpine_setup_tailscale_mode
+  changed_when: false
+  failed_when: false
+
+# tailscale_node sets this mode only when it joins a node. The nftables rules of one that joined before
+# stay until a reboot, and they stop Cilium from adding its own.
+- name: Assert that Tailscale does not use nftables mode
+  ansible.builtin.assert:
+    that: not alpine_setup_tailscale_state.stat.exists or alpine_setup_tailscale_mode.rc == 0
+    fail_msg: "Tailscale runs in nftables mode here, so pods could not reach the API server. Set firewall_mode=\"iptables\" in /etc/conf.d/tailscale and reboot."
     quiet: true
