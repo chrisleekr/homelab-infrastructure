@@ -1,0 +1,13 @@
+---
+# Ansible logs in with a key only (PreferredAuthentications=publickey in ansible.cfg), so key logins
+# work by the time this runs. 00- because sshd keeps the first value it reads, and other files, such as
+# cloud-init's 50-cloud-init.conf, may allow passwords.
+- name: Allow only key logins over SSH
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+    mode: "0644"
+  notify: reload sshd

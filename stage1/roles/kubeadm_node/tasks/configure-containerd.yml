@@ -6,7 +6,7 @@
     - name: Download containerd tarball
       vars:
         base_url: "https://github.com/containerd/containerd/releases/download"
-        path: "containerd-{{ containerd_version }}-linux-{{ node_architecture }}.tar.gz"
+        path: "{{ kubeadm_node_containerd_build }}-{{ containerd_version }}-linux-{{ node_architecture }}.tar.gz"
       ansible.builtin.get_url:
         url: "{{ base_url }}/v{{ containerd_version }}/{{ path }}"
         dest: "/tmp/{{ path }}"
@@ -15,7 +15,7 @@
 
     - name: Extract containerd tarball to /usr/local
       ansible.builtin.unarchive:
-        src: "/tmp/containerd-{{ containerd_version }}-linux-{{ node_architecture }}.tar.gz"
+        src: "/tmp/{{ kubeadm_node_containerd_build }}-{{ containerd_version }}-linux-{{ node_architecture }}.tar.gz"
         dest: /usr/local
         remote_src: true
 
@@ -23,17 +23,26 @@
       # Pinned to the tag installed two tasks above, not `main`. A floating branch means the
       # unit file and the binary can disagree, and this now runs unattended inside the
       # worker roll rather than only on a fresh build.
+      when: ansible_facts['service_mgr'] == 'systemd'
       ansible.builtin.get_url:
         url: "https://raw.githubusercontent.com/containerd/containerd/v{{ containerd_version }}/containerd.service"
         dest: /lib/systemd/system/containerd.service
         mode: "0644"
 
     - name: Reload systemd daemon and enable containerd service
+      when: ansible_facts['service_mgr'] == 'systemd'
       ansible.builtin.systemd:
         daemon_reload: true
         enabled: true
         state: started
         name: containerd
+
+    - name: Install the OpenRC service for containerd
+      when: ansible_facts['service_mgr'] == 'openrc'
+      ansible.builtin.copy:
+        src: containerd.initd
+        dest: /etc/init.d/containerd
+        mode: "0755"
 
     - name: Create /etc/containerd directory if it doesn't exist already.
       ansible.builtin.file:
@@ -42,17 +51,21 @@
         mode: "0755"
 
     - name: Generate default containerd config
-      ansible.builtin.command: containerd config default
+      ansible.builtin.command: /usr/local/bin/containerd config default
       register: kubeadm_node_containerd_default_config
       changed_when: false
 
     # Ubuntu 26.04 labels container tasks cri-containerd.apparmor.d//&unconfined, and the
     # default profile denies signals to that label, so Postgres hangs in recovery with
     # "could not signal for checkpoint". Drop the AppArmor line once containerd#14485 ships.
-    - name: Write containerd config.toml with SystemdCgroup enabled
+    #
+    # kubelet asks containerd which cgroup driver to use, so only containerd needs to know that
+    # an OpenRC node has no systemd to manage cgroups.
+    - name: Write containerd config.toml with the cgroup driver that matches the init system
       ansible.builtin.copy:
         content: "{{ kubeadm_node_containerd_default_config.stdout
-                     | replace('SystemdCgroup = false', 'SystemdCgroup = true')
+                     | replace('SystemdCgroup = false',
+                               'SystemdCgroup = ' ~ (ansible_facts['service_mgr'] == 'systemd') | string | lower)
                      | replace('disable_apparmor = false', 'disable_apparmor = true') }}"
         dest: /etc/containerd/config.toml
         mode: "0644"
@@ -61,6 +74,7 @@
     # unrelated pending handlers. Unconditional here because the block only runs when
     # containerd changed, and kubeadm init needs the runtime up before it starts.
     - name: Restart containerd to load the new config
-      ansible.builtin.systemd:
+      ansible.builtin.service:
         name: containerd
+        enabled: true
         state: restarted

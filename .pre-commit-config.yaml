@@ -41,7 +41,7 @@ repos:
         additional_dependencies:
           - PyYAML==6.0.5
         pass_filenames: false
-        files: ^stage1/(site\.yml|roles/kubeadm_(node|server|agent)/|tests/)
+        files: ^stage1/(site\.yml|roles/(alpine_setup|kubeadm_(node|server|agent))/|tests/)
 
       # Documentation drift gate. Static parse of mkdocs.yml nav plus the docs/
       # tree against the stage1 role and stage2 module directories. MkDocs itself

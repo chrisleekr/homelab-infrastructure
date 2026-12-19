@@ -4,7 +4,7 @@ Host-level Tailscale, so cluster nodes can reach each other across the internet.
 
 Distinct from the `vpn` module's Tailscale pod in [stage 2](../../stage2/tailscale.md), which does LAN access and exit-node duty and is untouched by this role.
 
-**Invoked by** play 2 (`hosts: cluster`, `serial: 1`, `become: true`), tag `tailscale_node`, after `host_setup`.
+**Invoked by** play 2 (`hosts: cluster`, `serial: 1`, `become: true`), tag `tailscale_node`, after `host_setup`, or after [`alpine_setup`](alpine-setup.md) on an Alpine host.
 
 **Off by default.** With `tailscale_node_enable` false the role installs nothing and a LAN-only cluster is byte-for-byte unchanged.
 
@@ -16,10 +16,11 @@ flowchart TD
     statefile{"tailscaled.state exists"}
     backend{"BackendState"}
     keyring["Add apt keyring and repo"]
-    install["apt install tailscale"]
-    svc["Enable and start tailscaled"]
+    install["apt or apk install tailscale"]
+    svc["Enable and start tailscaled,<br/>tailscale on Alpine"]
     stage["Stage auth key to a 0600 file"]
     up["tailscale up --reset<br/>--hostname --advertise-tags<br/>--advertise-routes own /32"]:::danger
+    reconnect["Wait 10 s, then open<br/>a new SSH connection"]
     skip["No-op"]:::aux
 
     gate -->|"false"| skip
@@ -28,7 +29,7 @@ flowchart TD
     statefile -->|"yes"| backend
     backend -->|"NeedsLogin or NoState"| keyring
     backend -->|"anything else, including Stopped"| skip
-    keyring --> install --> svc --> stage --> up
+    keyring --> install --> svc --> stage --> up --> reconnect
 
     classDef danger stroke:#e53935,stroke-width:3px
     classDef aux stroke:#78909c,stroke-dasharray:2 2
@@ -42,6 +43,8 @@ Each node advertises its own address as a `/32`, for example `192.168.1.202/32` 
 
 That matters because a forwarded path is asymmetric: the reply leaves the node over its own interface rather than back through the pod, and `rp_filter` drops it. It also means the node keeps its existing IP, so no API server certificate has to be regenerated.
 
+It also moves the path under Ansible's feet. When you run the playbook from a machine on the tailnet that accepts routes, that machine switches from the LAN to the tunnel for the new node's address within seconds of the join, and the SSH connection Ansible keeps open freezes. So after a successful join the role waits 10 seconds and opens a new connection before it goes on.
+
 ## Variables
 
 | Variable | Default | Purpose |
@@ -54,8 +57,8 @@ That matters because a forwarded path is asymmetric: the reply leaves the node o
 | `tailscale_node_advertise_self` | `true` | Advertise the host's own address as a `/32` |
 | `tailscale_node_accept_routes` | `false` | See the danger admonition below before turning this on |
 | `tailscale_node_accept_dns` | `false` | Tailscale defaults this on. See the danger admonition below |
-| `tailscale_node_keyring_path` | `/usr/share/keyrings/tailscale-archive-keyring.gpg` | Fixed by the repo list file, see below |
-| `tailscale_node_repo_list_path` | `/etc/apt/sources.list.d/tailscale.list` | apt source |
+| `tailscale_node_keyring_path` | `/usr/share/keyrings/tailscale-archive-keyring.gpg` | Ubuntu only. Fixed by the repo list file, see below |
+| `tailscale_node_repo_list_path` | `/etc/apt/sources.list.d/tailscale.list` | Ubuntu only. apt source |
 | `tailscale_node_auth_key_path` | `/run/tailscale-authkey` | Where the key is staged so it never enters a command line. tmpfs, and removed after the join either way |
 | `tailscale_node_state_path` | `/var/lib/tailscale/tailscaled.state` | tailscaled's `--state` file. Its absence is what the role reads as "never joined" |
 
@@ -189,3 +192,11 @@ Idempotent, by skipping rather than by reconciling. A node that has a `tailscale
 !!! note "UFW rules land before the interface exists"
 
     The role runs after `host_setup`, so `setup-ufw.yml` writes `allow in on tailscale0` rules for an interface that does not exist yet. iptables accepts that and the rules activate when the interface appears. The ordering is deliberate: the firewall should be in a known state before the host joins a mesh.
+
+    Alpine hosts get the same four ports from `alpine_setup`, as `iifname "tailscale0"` rules in its nftables file. Unlike the UFW rules, they go away when `tailscale_node_enable` is turned off, because the file is rewritten on every run.
+
+!!! warning "Alpine runs Tailscale in iptables mode"
+
+    Alpine's OpenRC service forces Tailscale into nftables mode. The rules it then writes to the `nat` and `mangle` tables make iptables reject both tables (`table 'nat' is incompatible, use 'nft' tool`). Cilium manages its rules through iptables, so it cannot add them: the node is `Ready`, but its pods cannot reach the API server or any other address outside the pod network. The role sets `firewall_mode="iptables"` in `/etc/conf.d/tailscale` before the first start, which is the mode Ubuntu nodes already use.
+
+    A node that joined in nftables mode needs the line added by hand, then a reboot to clear the old rules.

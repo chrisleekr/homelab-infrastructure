@@ -1,0 +1,165 @@
+---
+# Alpine counterpart of host_setup and kubeadm_pre_setup, which rely on apt, UFW and systemd.
+- name: Check the kernel and the node before changing anything
+  ansible.builtin.include_tasks: preflight.yml
+
+# Cloud-init does this on Ubuntu nodes. The node's own name then matches its Kubernetes name.
+- name: Set the host name
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+    use: alpine
+
+# kubelet finds iSCSI disks under /dev/disk/by-path, which Alpine's default, mdev, does not create.
+# setup-devd installs eudev without eudev-netifnames, so network card names stay the same. Preflight
+# stops if eudev-netifnames is already installed.
+- name: Switch device management to udev
+  ansible.builtin.command: setup-devd udev
+  args:
+    creates: /etc/runlevels/sysinit/udev
+  notify: Reboot host
+
+- name: Install packages
+  community.general.apk:
+    name: "{{ alpine_setup_packages }}"
+    state: present
+    update_cache: true
+
+# Before the tasks below, which load modules and need those of the running kernel.
+- name: Upgrade packages
+  ansible.builtin.import_tasks: upgrade-packages.yml
+  tags: [system_upgrade]
+
+# Alpine does not ship this directory, and kubeadm_node installs runc there.
+- name: Create /usr/local/sbin
+  ansible.builtin.file:
+    path: /usr/local/sbin
+    state: directory
+    mode: "0755"
+
+- name: Load kernel modules and make sure they are loaded after reboots
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+    persistent: present
+  loop:
+    - overlay
+    - br_netfilter
+    - iscsi_tcp
+
+- name: Add sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    state: present
+    sysctl_set: true
+    reload: true
+  loop:
+    - net.bridge.bridge-nf-call-iptables
+    - net.bridge.bridge-nf-call-ip6tables
+    - net.ipv4.ip_forward
+
+- name: Apply the sysctl settings shared with Ubuntu nodes
+  ansible.builtin.include_role:
+    name: host_setup
+    tasks_from: update-sysctl.yml
+
+# OpenRC turns swap on from services as well as fstab, and kubelet refuses to start with swap on.
+- name: Find enabled swap services
+  ansible.builtin.find:
+    paths: /etc/runlevels
+    patterns: "*swap*"
+    file_type: link
+    recurse: true
+  register: alpine_setup_swap_services
+
+- name: Stop and disable swap services
+  ansible.builtin.service:
+    name: "{{ item.path | basename }}"
+    state: stopped
+    enabled: false
+    runlevel: "{{ item.path | dirname | basename }}"
+  loop: "{{ alpine_setup_swap_services.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Disable remaining swap
+  ansible.builtin.include_role:
+    name: host_setup
+    tasks_from: disable-swap.yml
+
+# Datadog mounts /etc/machine-id from the node, and Alpine does not create it by default.
+- name: Create the machine ID
+  ansible.builtin.service:
+    name: machine-id
+    enabled: true
+    state: started
+
+# Longhorn needs iscsid running to attach volumes.
+- name: Enable iscsid
+  ansible.builtin.service:
+    name: iscsid
+    enabled: true
+
+# Not state: started, because this service's status fails while no volume is attached, so
+# Ansible would start it again on every run.
+- name: Start iscsid
+  ansible.builtin.command: rc-service --ifstopped iscsid start
+  register: alpine_setup_iscsid
+  changed_when: alpine_setup_iscsid.stdout | length > 0
+
+- name: Create the firewall rules for Kubernetes
+  ansible.builtin.template:
+    src: kubernetes.nft.j2
+    dest: /etc/nftables.d/60_kubernetes.nft
+    mode: "0644"
+  register: alpine_setup_firewall
+
+- name: Enable the firewall
+  ansible.builtin.service:
+    name: nftables
+    enabled: true
+    state: started
+
+# Restarting or reloading the service flushes every table, and Cilium does not restore its own
+# rules, so pods lose internet access. Replace only the table Alpine's files define.
+# Not a handler: the rules must be live before kubeadm uses the network.
+- name: Load changed firewall rules
+  ansible.builtin.shell:
+    cmd: "set -o pipefail && (echo 'table inet filter'; echo 'delete table inet filter'; grep -v '^flush ruleset' /etc/nftables.nft) | nft -f -"
+    executable: /bin/bash
+  when: alpine_setup_firewall is changed # noqa: no-handler
+  changed_when: true
+
+- name: Allow only key logins over SSH
+  ansible.builtin.include_role:
+    name: host_setup
+    tasks_from: harden-sshd.yml
+
+# A battery held at 100% wears out and can swell. Only some vendor kernels have this setting.
+- name: Check whether the battery has a charge limit
+  ansible.builtin.stat:
+    path: /sys/class/power_supply/battery/batt_full_capacity
+  register: alpine_setup_battery
+
+- name: Limit how far the battery charges
+  when: alpine_setup_battery.stat.exists
+  block:
+    - name: Create the battery limit script
+      ansible.builtin.copy:
+        dest: /etc/local.d/battery-limit.start
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # A battery held at 100% wears out and can swell. The driver forgets the limit at every boot.
+          echo {{ alpine_setup_battery_limit }} > /sys/class/power_supply/battery/batt_full_capacity
+      register: alpine_setup_battery_script
+
+    - name: Run local scripts at boot
+      ansible.builtin.service:
+        name: local
+        enabled: true
+
+    - name: Apply a changed battery limit
+      ansible.builtin.command: /etc/local.d/battery-limit.start
+      when: alpine_setup_battery_script is changed # noqa: no-handler
+      changed_when: true

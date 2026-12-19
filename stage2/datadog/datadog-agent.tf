@@ -12,3 +12,14 @@ resource "kubectl_manifest" "datadog_agent" {
     }
   )
 }
+
+resource "kubectl_manifest" "datadog_agent_profile_no_debugfs" {
+  depends_on = [helm_release.datadog_operator]
+
+  yaml_body = templatefile(
+    "${path.module}/templates/datadog-agent-profile.tftpl",
+    {
+      namespace = kubernetes_namespace_v1.datadog.metadata[0].name
+    }
+  )
+}

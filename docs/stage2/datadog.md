@@ -76,6 +76,7 @@ sequenceDiagram
 - `kubernetes_secret.datadog_app_key` - Datadog APP key
 - `helm_release.datadog_operator` - Datadog Operator
 - `kubectl_manifest.datadog_agent` - DatadogAgent custom resource
+- `kubectl_manifest.datadog_agent_profile_no_debugfs` - DatadogAgentProfile for nodes whose kernel has no debugfs
 - `kubectl_manifest.datadog_dashboard` - Pre-configured dashboard
 
 ## Variables
@@ -181,6 +182,20 @@ Verify from the agent on a node:
 ```bash
 P=$(kubectl -n datadog get pod -l app.kubernetes.io/component=agent --field-selector spec.nodeName=<node> -o name)
 kubectl -n datadog exec $P -c agent -- agent status | grep -A6 'journald'
+```
+
+## Nodes Without debugfs
+
+`features.oomKill` makes `system-probe` mount `/sys/kernel/debug`. A kernel built without `CONFIG_DEBUG_FS` has no such folder, and it cannot be created, so the container stays in `CreateContainerError`.
+
+The probe itself only needs tracefs at `/sys/kernel/tracing`. `datadog-agent-profile.tftpl` is a `DatadogAgentProfile` that points the `debugfs` volume and its mount there, for nodes with the `node.homelab/class` values it lists. The OOM-kill check stays on everywhere, and every other setting still comes from the `DatadogAgent`.
+
+To add a node, add its `node.homelab/class` value to the profile. The operator runs the matching nodes' agents as a separate DaemonSet. It labels those nodes to do so, which is why `datadogAgentProfile.enabled` also gives it the right to patch nodes.
+
+Check a node's kernel with:
+
+```bash
+zcat /proc/config.gz | grep CONFIG_DEBUG_FS
 ```
 
 ## Datadog Sites

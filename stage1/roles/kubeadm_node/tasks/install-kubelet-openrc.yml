@@ -1,0 +1,18 @@
+---
+- name: Download the kubelet binary
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/v{{ kubeadm_version }}/bin/linux/{{ node_architecture }}/kubelet"
+    dest: /usr/local/bin/kubelet
+    mode: "0755"
+    force: true
+
+- name: Install the OpenRC service for the kubelet
+  ansible.builtin.copy:
+    src: kubelet.initd
+    dest: /etc/init.d/kubelet
+    mode: "0755"
+
+- name: Restart the kubelet
+  ansible.builtin.service:
+    name: kubelet
+    state: restarted

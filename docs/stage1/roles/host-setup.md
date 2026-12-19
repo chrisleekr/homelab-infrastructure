@@ -1,12 +1,12 @@
 # host_setup
 
-Everything that is not Kubernetes. Runs on **every** host in the `cluster` group, control plane and workers alike.
+Everything that is not Kubernetes. Runs on **every** Ubuntu host in the `cluster` group, control plane and workers alike. Alpine hosts get [`alpine_setup`](alpine-setup.md) instead.
 
 **Invoked by** play 2 (`hosts: cluster`, `serial: 1`, `become: true`), tag `host_setup`.
 
 ## Task files, in execution order
 
-`tasks/main.yml` includes eight files. The order matters: packages before anything that uses them, and the two reboot-capable tasks last.
+`tasks/main.yml` includes nine files. The order matters: packages before anything that uses them, and the two reboot-capable tasks last.
 
 ```mermaid
 flowchart TD
@@ -16,11 +16,12 @@ flowchart TD
     sysctl["update-sysctl.yml<br/>tag: network"]
     fail2ban["install-fail2ban.yml<br/>tag: security"]
     ufw["setup-ufw.yml<br/>tag: security"]
+    sshd["harden-sshd.yml<br/>tag: security, workers only"]
     swap["disable-swap.yml<br/>tag: system"]
     cgroup["enable-memory-cgroup.yml<br/>tag: system"]:::danger
     rebootd["Reboot handler<br/>flushed at end of play 2"]:::danger
 
-    pkg --> snapd --> mpath --> sysctl --> fail2ban --> ufw --> swap --> cgroup
+    pkg --> snapd --> mpath --> sysctl --> fail2ban --> ufw --> sshd --> swap --> cgroup
     cgroup -.->|"notifies, if kernel cmdline changed"| rebootd
 
     classDef danger stroke:#e53935,stroke-width:3px
@@ -34,6 +35,7 @@ flowchart TD
 | `update-sysctl.yml` | Kernel networking parameters for Kubernetes: bridge-nf-call, IP forwarding |
 | `install-fail2ban.yml` | Installs and configures fail2ban with exponential backoff |
 | `setup-ufw.yml` | Enables UFW with `host_setup_ufw_rules` |
+| `harden-sshd.yml` | Workers only. Turns off password, keyboard-interactive and root logins over SSH, and notifies `reload sshd` |
 | `disable-swap.yml` | Swaps off now and removes the fstab entry |
 | `enable-memory-cgroup.yml` | Edits the kernel command line if memory cgroups are off; notifies the reboot handler |
 
@@ -58,7 +60,7 @@ Full list in `stage1/roles/host_setup/defaults/main.yml`. Values come from the e
 
 ## Handlers notified
 
-`restart fail2ban`, `clean apt cache`, `update package cache`, and `Reboot host`.
+`restart fail2ban`, `clean apt cache`, `update package cache`, `reload sshd`, and `Reboot host`.
 
 !!! note "multipathd is masked, not restarted"
 

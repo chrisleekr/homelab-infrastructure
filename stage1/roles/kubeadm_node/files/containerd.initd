@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# Managed by Ansible (stage1/roles/kubeadm_node).
+
+supervisor=supervise-daemon
+description="containerd container runtime"
+command=/usr/local/bin/containerd
+output_logger="logger -t containerd"
+error_logger="logger -t containerd"
+respawn_delay=5
+respawn_max=0
+rc_ulimit="-n 1048576 -u unlimited"
+
+# The pinned runc must win over a runc installed by apk. OpenRC needs the rest of its own PATH.
+export PATH="/usr/local/sbin:/usr/local/bin:$PATH"
+
+depend() {
+	need cgroups localmount
+	after firewall
+}
+
+start_pre() {
+	# OpenRC leaves / private, unlike systemd. Cilium's mounts must reach the host and other pods.
+	mount --make-rshared /
+}

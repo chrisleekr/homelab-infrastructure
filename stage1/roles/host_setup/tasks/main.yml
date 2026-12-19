@@ -28,6 +28,12 @@
   ansible.builtin.include_tasks: setup-ufw.yml
   tags: [security]
 
+# Workers only. The control plane's SSH settings are left as they are.
+- name: Harden sshd
+  ansible.builtin.include_tasks: harden-sshd.yml
+  when: inventory_hostname in groups['agent']
+  tags: [security]
+
 - name: Disable swap
   ansible.builtin.include_tasks: disable-swap.yml
   tags: [system]

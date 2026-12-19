@@ -126,6 +126,7 @@ nav:
       - Roles:
           - stage1/roles/index.md
           - host_setup: stage1/roles/host-setup.md
+          - alpine_setup: stage1/roles/alpine-setup.md
           - tailscale_node: stage1/roles/tailscale-node.md
           - kubeadm_pre_setup: stage1/roles/kubeadm-pre-setup.md
           - kubeadm_node: stage1/roles/kubeadm-node.md
@@ -173,6 +174,7 @@ nav:
       - operations/index.md
       - Kubernetes upgrades: operations/kubernetes-upgrades.md
       - Adding a worker node: operations/adding-a-worker-node.md
+      - Custom kernel for an Alpine node: operations/alpine-custom-kernel.md
       - Oracle free tier worker: operations/oracle-free-tier-worker.md
       - Monitoring a host outside the cluster: operations/external-host-node-exporter.md
       - Bitwarden secrets: operations/bitwarden-secrets.md

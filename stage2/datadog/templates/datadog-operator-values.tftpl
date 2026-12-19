@@ -71,7 +71,8 @@ introspection:
   enabled: false
 datadogAgentProfile:
   # datadogAgentProfile.enabled -- If true, enables DatadogAgentProfile controller (beta). Requires v1.5.0+
-  enabled: false
+  # Needed by datadog-agent-profile.tftpl.
+  enabled: true
 # supportExtendedDaemonset -- If true, supports using ExtendedDaemonSet CRD
 supportExtendedDaemonset: "false"
 # operatorMetricsEnabled -- Enable forwarding of Datadog Operator metrics and events to Datadog.

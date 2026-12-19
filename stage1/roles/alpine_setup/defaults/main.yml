@@ -1,0 +1,38 @@
+---
+alpine_setup_packages:
+  # The shell tasks in kubeadm_node and kubeadm_agent run in bash.
+  - bash
+  - ca-certificates
+  - conntrack-tools
+  - ethtool
+  # Longhorn looks these three up on the host to attach and mount volumes.
+  - findmnt
+  - lsblk
+  - open-iscsi
+  # Kubernetes publishes kubelet for glibc only. Every other pinned binary is static.
+  - gcompat
+  - iptables
+  - nfs-utils
+  - nftables
+  - open-iscsi-openrc
+  - socat
+  # BusyBox tar lacks the options ansible.builtin.unarchive needs.
+  - tar
+  # BusyBox mount and swapon lack options that kubelet and host_setup use.
+  - util-linux
+
+alpine_setup_kernel_modules:
+  - br_netfilter
+  - overlay
+  # Pod network and Service rules
+  - vxlan
+  - cls_bpf
+  - sch_ingress
+  - xt_TPROXY
+  - xt_socket
+  # Longhorn volumes, and shared ones over NFS
+  - iscsi_tcp
+  - nfsv4
+
+# Percent. Charging stops here, and the node keeps running from its power supply.
+alpine_setup_battery_limit: 80

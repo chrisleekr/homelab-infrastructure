@@ -1,6 +1,6 @@
 # Roles
 
-Eleven roles under `stage1/roles/`. Ten are named directly in [`site.yml`](../playbook.md); `kubeadm_node` is not. It arrives as a `meta` dependency.
+Twelve roles under `stage1/roles/`. Eleven are named directly in [`site.yml`](../playbook.md); `kubeadm_node` is not. It arrives as a `meta` dependency.
 
 ```mermaid
 flowchart TD
@@ -10,6 +10,7 @@ flowchart TD
     p6["Play 6: localhost"]:::aux
 
     hostsetup["host_setup"]
+    alpine["alpine_setup"]
     tsnode["tailscale_node"]
     kpre["kubeadm_pre_setup"]
     kserver["kubeadm_server"]
@@ -21,7 +22,8 @@ flowchart TD
     msrv["minikube_server"]
     post["localhost_post_setup"]
 
-    p2 --> hostsetup
+    p2 -->|"Ubuntu"| hostsetup
+    p2 -->|"Alpine"| alpine
     p2 --> tsnode
     p3 -->|"kubeadm"| kpre
     p3 -->|"kubeadm"| kserver
@@ -29,7 +31,7 @@ flowchart TD
     p3 -->|"k3s"| k3ssrv
     p3 -->|"minikube"| mpre
     p3 -->|"minikube"| msrv
-    p4 --> kpre
+    p4 -->|"Ubuntu"| kpre
     p4 --> kagent
     p6 --> post
     kserver -.->|"meta dependency"| knode
@@ -44,9 +46,10 @@ flowchart TD
 | Role | Invoked by | Tags | Task files excl. `main.yml` | Defaults |
 |---|---|---|---|---|
 | [`host_setup`](host-setup.md) | play 2 | `host_setup`, `packages`, `network`, `storage`, `security`, `system` | 10 | 39 |
+| [`alpine_setup`](alpine-setup.md) | play 2, Alpine hosts only | `alpine_setup`, `system_upgrade` | 2 | 3 |
 | [`tailscale_node`](tailscale-node.md) | play 2 | `tailscale_node` | 0 | 12 |
 | [`kubeadm_pre_setup`](kubeadm-pre-setup.md) | plays 3, 4 | `bootstrap`, `system_upgrade` | 1 | 0 |
-| [`kubeadm_node`](kubeadm-node.md) | **meta dependency** of `kubeadm_server` and `kubeadm_agent` | `always`, `container_runtime`, `container_tools`, `k8s_install` | 12 | 5 |
+| [`kubeadm_node`](kubeadm-node.md) | **meta dependency** of `kubeadm_server` and `kubeadm_agent` | `always`, `container_runtime`, `container_tools`, `k8s_install` | 13 | 6 |
 | [`kubeadm_server`](kubeadm-server.md) | play 3, play 5 | `kubeadm`, `k8s_upgrade`, `k8s_install`, `cni`, `k8s_config`, `kubeconfig` | 14 | 2 |
 | [`kubeadm_agent`](kubeadm-agent.md) | play 4 | `kubeadm_agent`, `k8s_upgrade` | 1 | 5 |
 | [`localhost_post_setup`](localhost-post-setup.md) | play 6 | `post_setup`, `kubeconfig`, `network`, `monitoring` | 3 | 0 |

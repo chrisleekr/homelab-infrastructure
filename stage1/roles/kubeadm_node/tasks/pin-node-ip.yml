@@ -7,11 +7,14 @@
 # This task owns the KUBELET_EXTRA_ARGS line outright rather than merging into it. The file
 # is kubeadm's, ships empty, and a second writer would make the effective flag set depend on
 # task order.
+#
+# The kubelet-config ConfigMap that every joining node copies can name systemd-resolved's
+# resolv.conf. Alpine does not have that file, and without it kubelet cannot start any pod.
 - name: Pin kubelet to the node IP
   ansible.builtin.lineinfile:
     path: "{{ kubeadm_node_kubelet_env_path }}"
     regexp: '^KUBELET_EXTRA_ARGS='
-    line: 'KUBELET_EXTRA_ARGS="--node-ip={{ kubeadm_node_node_ip }}"'
+    line: 'KUBELET_EXTRA_ARGS="--node-ip={{ kubeadm_node_node_ip }}{{ " --resolv-conf=/etc/resolv.conf" if ansible_facts["os_family"] == "Alpine" else "" }}"'
     create: true
     mode: "0644"
   notify: Restart kubelet

@@ -1,6 +1,6 @@
 # Handlers
 
-Six shared handler files live in `stage1/handlers/`. Plays pull them in with `import_tasks` under their own `handlers:` key, so one of these is only reachable from a play that imports it. [`kubeadm_node`](roles/kubeadm-node.md) also carries a role-local handler, which needs no import.
+Seven shared handler files live in `stage1/handlers/`. Plays pull them in with `import_tasks` under their own `handlers:` key, so one of these is only reachable from a play that imports it. [`kubeadm_node`](roles/kubeadm-node.md) also carries a role-local handler, which needs no import.
 
 Every shared handler except `reboot.yml` uses `listen:` rather than being notified by name, which is why the notify strings below are lowercase and do not match the task names.
 
@@ -14,7 +14,7 @@ flowchart LR
     changed --> notify --> listen --> run
 ```
 
-## The six shared handler files
+## The seven shared handler files
 
 | File | Handler | `listen` | Imported by |
 |---|---|---|---|
@@ -22,6 +22,7 @@ flowchart LR
 | `apt-cache.yml` | Update package cache | `update package cache` | play 2 |
 | `fail2ban.yml` | Restart fail2ban | `restart fail2ban` | play 2 |
 | `reboot.yml` | Reboot host | (by name) | play 2 |
+| `sshd.yml` | Reload sshd | `reload sshd` | play 2 |
 | `sysctl.yml` | Reload sysctl | `reload sysctl` | plays 3, 4 |
 | `systemd.yml` | Reload systemd daemon | `reload systemd daemon` | plays 3, 4 |
 | `minikube.yml` | Enable/Start minikube, Enable/Start minitunnel | `enable minikube`, `start minikube`, `enable minitunnel`, `start minitunnel` | play 3 |
@@ -49,6 +50,8 @@ post_tasks:
 Handlers normally run at the end of a play, which would still be before play 3. The explicit flush exists so the ordering is stated rather than inferred, and so it survives anyone adding further `post_tasks` later.
 
 The reboot is triggered by `enable-memory-cgroup.yml` when it has to edit the kernel command line, common on Raspberry Pi, where memory cgroups are off by default. Without the reboot, `kubeadm init` fails on the cgroup preflight check.
+
+On Alpine, [`alpine_setup`](roles/alpine-setup.md) triggers it once, when it switches device management to `udev`.
 
 ## Debugging
 

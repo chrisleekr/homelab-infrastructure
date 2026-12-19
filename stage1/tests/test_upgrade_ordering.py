@@ -60,6 +60,9 @@ ROLE_INCLUDES = ("include_role", "import_role")
 # a kill switch, not a gate, so accepting it would let an ungated drain read as gated.
 # A negated form is the inversion of the intended gate, so it must not count either.
 GATE_UPGRADE = re.compile(r"(?<!not )\bkubeadm_node_upgrade_pending\b")
+# The other valid reason to drain: an Alpine node lost the modules of its running kernel and has to
+# restart. Without the `not`, every healthy node would be drained on every run.
+GATE_KERNEL = re.compile(r"\bnot\s+alpine_setup_running_modules\.stat\.exists\b")
 GATE_BOOTSTRAP = re.compile(r"\bnot\s+kubeadm_node_bootstrapped\b")
 
 
@@ -842,10 +845,14 @@ def kubelet_apply_inside_drain_block():
     )
 
 
+def drain_gated(gate):
+    return bool(GATE_UPGRADE.search(gate) or GATE_KERNEL.search(gate))
+
+
 def drain_always_gated():
-    """Walk every include path from site.yml. A drain with no upgrade gate is a live outage."""
+    """Walk every include path from site.yml. A drain with no gate is a live outage."""
     ungated, seen, errors = [], set(), []
-    stack = [(child, bool(GATE_UPGRADE.search(gate))) for _, gate, child in play_edges()]
+    stack = [(child, drain_gated(gate)) for _, gate, child in play_edges()]
     while stack:
         path, gated = stack.pop()
         if (path, gated) in seen:
@@ -862,14 +869,14 @@ def drain_always_gated():
             errors.append(str(exc))
             continue
         for _, gate, child in children:
-            stack.append((child, gated or bool(GATE_UPGRADE.search(gate))))
+            stack.append((child, gated or drain_gated(gate)))
 
     if errors:
         return False, f"include graph is incomplete: {sorted(set(errors))}"
     if not any(path.name == DRAIN_FILE for path, _ in seen):
         return False, f"{DRAIN_FILE} is not reachable from {rel(SITE)}"
     return not ungated, (
-        f"reachable with no ancestor upgrade-pending gate: {sorted(set(ungated))}" if ungated else ""
+        f"reachable with no ancestor upgrade-pending or lost-kernel-modules gate: {sorted(set(ungated))}" if ungated else ""
     )
 
 
