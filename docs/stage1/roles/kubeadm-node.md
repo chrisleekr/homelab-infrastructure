@@ -20,7 +20,7 @@ The shared node role: container runtime, kubelet, kubeadm binary, and the drain/
 | Install the kubeadm binary | `apply-kubeadm-binary.yml` | `k8s_install` | `not kubeadm_node_bootstrapped` |
 | Pin kubelet to the node IP | `pin-node-ip.yml` | `always` | always |
 
-The remaining eight files are not entered from `main.yml`. Five are pulled in by `apply-node-runtime-and-kubelet.yml`; three are reachable only through `tasks_from:`:
+The remaining nine files are not entered from `main.yml`. Six are pulled in by `apply-node-runtime-and-kubelet.yml`; three are reachable only through `tasks_from:`:
 
 | File | Called from |
 |---|---|
@@ -29,6 +29,7 @@ The remaining eight files are not entered from `main.yml`. Five are pulled in by
 | `install-cni.yml` | `apply-node-runtime-and-kubelet.yml` |
 | `install-crictl.yml` | `apply-node-runtime-and-kubelet.yml` |
 | `install-nerdctl.yml` | `apply-node-runtime-and-kubelet.yml` |
+| `install-kubelet-openrc.yml` | `apply-node-runtime-and-kubelet.yml`, on Alpine instead of the inline kubelet block |
 | `node-drain.yml` | `kubeadm_agent/tasks/upgrade-node.yml` |
 | `node-uncordon.yml` | `kubeadm_agent/tasks/upgrade-node.yml` |
 | `node-wait-ready.yml` | both upgrade paths |
@@ -78,7 +79,8 @@ Three from the control plane, five from the worker. The payoff: installing a nod
 | `kubeadm_node_wait_ready_retries` | Polls for the node to report `Ready` after an upgrade |
 | `kubeadm_node_wait_ready_delay` | Seconds between polls |
 | `kubeadm_node_node_ip` | Address kubelet registers as the Node `InternalIP`. `node_ip` from `worker_hosts_json`, else the host's default IPv4. Never empty |
-| `kubeadm_node_kubelet_env_path` | `/etc/default/kubelet`, where the pin is reconciled. Survives `kubeadm upgrade`, unlike `kubeadm-flags.env` |
+| `kubeadm_node_kubelet_env_path` | `/etc/default/kubelet`, or `/etc/conf.d/kubelet` on Alpine, where the pin is reconciled. Survives `kubeadm upgrade`, unlike `kubeadm-flags.env` |
+| `kubeadm_node_containerd_build` | `containerd`, or `containerd-static` on Alpine, which has no glibc |
 
 ## The node IP pin
 
@@ -86,9 +88,11 @@ Three from the control plane, five from the worker. The payoff: installing a nod
 
 It runs before `kubeadm init` or `kubeadm join`, so the flag is in place the first time kubelet starts.
 
+On Alpine the same line also carries `--resolv-conf=/etc/resolv.conf`. A joining node copies the cluster's `kubelet-config` ConfigMap, and on a cluster whose control plane runs `systemd-resolved` that can say `resolvConf: /run/systemd/resolve/resolv.conf`. Alpine has no such file, so kubelet cannot start any pod and the node stays `NotReady` with `Failed to create pod sandbox` events. The flag wins over the copied value for that node only.
+
 ## Handlers notified
 
-`Restart kubelet`, in this role's own `handlers/main.yml`, notified by name when the node-IP pin changes `/etc/default/kubelet`. Role handler files load automatically, so no play imports it.
+`Restart kubelet`, in this role's own `handlers/main.yml`, notified by name when the node-IP pin changes `kubeadm_node_kubelet_env_path`. Role handler files load automatically, so no play imports it.
 
 Cilium is deliberately left alone. It reads the tunnel endpoint from the Node object once at agent start, so changing a joined node's IP also needs `kubectl -n kube-system rollout restart ds/cilium` by hand. That is a cluster-wide action, not something one node's play should trigger.
 
@@ -102,9 +106,13 @@ Idempotent. `apply-node-runtime-and-kubelet.yml` and `apply-kubeadm-binary.yml` 
 
 ## Gotchas
 
-!!! warning "containerd needs `SystemdCgroup = true`"
+!!! warning "containerd needs `SystemdCgroup = true` on a systemd host"
 
-    `configure-containerd.yml` sets it. If containerd and the kubelet disagree on the cgroup driver the kubelet starts and then fails to run pods, with an error that does not obviously point at cgroups.
+    `configure-containerd.yml` sets it, and leaves it `false` on Alpine, which runs OpenRC. The kubelet asks containerd which cgroup driver to use, so the two cannot disagree, and nodes in one cluster can differ.
+
+!!! note "Alpine runs containerd and kubelet as OpenRC services"
+
+    `files/containerd.initd` and `files/kubelet.initd` replace the systemd units. The containerd service also makes `/` a shared mount, which systemd does by itself and Cilium needs.
 
 !!! note "`detect-versions.yml` is tagged `always`"
 

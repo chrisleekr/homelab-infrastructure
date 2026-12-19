@@ -52,26 +52,47 @@
           when: tailscale_node_hostname_suffix | length == 0
 
         - name: Add Tailscale apt keyring
+          when: ansible_facts['os_family'] != 'Alpine'
           ansible.builtin.get_url:
             url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
             dest: "{{ tailscale_node_keyring_path }}"
             mode: "0644"
 
         - name: Add Tailscale apt repository
+          when: ansible_facts['os_family'] != 'Alpine'
           ansible.builtin.get_url:
             url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.tailscale-keyring.list"
             dest: "{{ tailscale_node_repo_list_path }}"
             mode: "0644"
 
         - name: Install tailscale
+          when: ansible_facts['os_family'] != 'Alpine'
           ansible.builtin.apt:
             name: tailscale
             state: present
             update_cache: true
 
+        # Alpine's community repository carries Tailscale, and its OpenRC service is in a separate package.
+        - name: Install tailscale on Alpine
+          when: ansible_facts['os_family'] == 'Alpine'
+          community.general.apk:
+            name: [tailscale, tailscale-openrc]
+            state: present
+            update_cache: true
+
+        # Alpine's service forces nftables mode, whose rules make iptables reject the nat and mangle
+        # tables. Cilium then cannot add its rules, and pods on the node cannot reach the API server.
+        - name: Run Tailscale in iptables mode on Alpine
+          when: ansible_facts['os_family'] == 'Alpine'
+          ansible.builtin.lineinfile:
+            path: /etc/conf.d/tailscale
+            regexp: '^#?firewall_mode='
+            line: 'firewall_mode="iptables"'
+
+        # The service is tailscale on Alpine and tailscaled on Ubuntu. Both keep state in tailscale_node_state_path.
         - name: Enable and start tailscaled
           ansible.builtin.service:
-            name: tailscaled
+            name: "{{ 'tailscale' if ansible_facts['os_family'] == 'Alpine' else 'tailscaled' }}"
             state: started
             enabled: true
 
@@ -118,6 +139,15 @@
               register: tailscale_node_up
               failed_when: false
               changed_when: tailscale_node_up.rc == 0
+
+            # The node now advertises its own LAN address. A controller on the tailnet that accepts
+            # routes moves to that path within seconds, which freezes the SSH connection Ansible keeps
+            # open. The delay lets the route settle, then this module opens a new connection.
+            - name: Reconnect over the new route
+              ansible.builtin.wait_for_connection:
+                delay: 10
+                timeout: 120
+              when: tailscale_node_up.rc == 0
 
             # An expired key, a spent one-off key and an undefined tag are all rc=1, so the
             # stderr is the only thing that tells them apart. Nothing here is redacted: with

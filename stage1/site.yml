@@ -43,6 +43,18 @@
   # time is fine at homelab scale.
   serial: 1
   become: true
+  # Facts need Python on the node, and Alpine does not ship it, so install it first with raw,
+  # which needs none.
+  gather_facts: false
+  pre_tasks:
+    - name: Install Python on Alpine nodes that lack it
+      ansible.builtin.raw: "command -v python3 >/dev/null || { test -f /etc/alpine-release && apk add --no-cache python3 && echo installed; }"
+      register: python_bootstrap
+      changed_when: "'installed' in python_bootstrap.stdout"
+      tags: [always]
+    - name: Gather facts
+      ansible.builtin.setup:
+      tags: [always]
   # The upgrade to Ubuntu 26.04 removes /etc/sysctl.conf and the 99-sysctl.conf link that
   # loaded it at boot, so values written there do not survive a reboot. The name sorts after
   # 99-protect-links.conf and 99-sysctl.conf, which would otherwise override it on 24.04.
@@ -51,7 +63,12 @@
       sysctl_file: /etc/sysctl.d/99-zz-homelab.conf
   roles:
     - role: host_setup
+      when: ansible_facts['os_family'] != 'Alpine'
       tags: [host_setup]
+    # Replaces host_setup and kubeadm_pre_setup, which need apt and systemd.
+    - role: alpine_setup
+      when: ansible_facts['os_family'] == 'Alpine'
+      tags: [alpine_setup]
     # After host_setup, so the firewall is in a known state before the node joins a mesh.
     # The tailnet UFW rules host_setup writes reference tailscale0 before it exists, which
     # iptables accepts. Runs on every cluster node: Cilium is a full node-to-node VXLAN
@@ -68,6 +85,9 @@
     - name: Reboot handlers
       ansible.builtin.import_tasks:
         file: handlers/reboot.yml
+    - name: SSH handlers
+      ansible.builtin.import_tasks:
+        file: handlers/sshd.yml
   # Handlers flush at end of play, so a kernel cmdline change (memory cgroups) reboots
   # here, before the kubeadm plays below need a working kubelet.
   post_tasks:
@@ -155,6 +175,7 @@
       tags: [kubeadm_agent]
       block:
         - name: Include kubeadm worker preparation
+          when: ansible_facts['os_family'] != 'Alpine'
           ansible.builtin.include_role:
             name: kubeadm_pre_setup
         - name: Include kubeadm worker join

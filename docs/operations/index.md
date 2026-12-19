@@ -6,6 +6,7 @@ Runbooks for a cluster that already exists.
 |---|---|
 | [Kubernetes upgrades](kubernetes-upgrades.md) | Moving the cluster to a new Kubernetes minor or patch |
 | [Adding a worker node](adding-a-worker-node.md) | Growing the cluster |
+| [Custom kernel for an Alpine node](alpine-custom-kernel.md) | `alpine_setup` rejects the kernel of an Alpine board |
 | [Oracle free tier worker](oracle-free-tier-worker.md) | Adding or removing a cloud node created by Stage 0 |
 | [Monitoring a host outside the cluster](external-host-node-exporter.md) | Adding host metrics for a machine that is not a cluster node |
 | [Bitwarden secrets](bitwarden-secrets.md) | Adding, rotating or debugging a secret |

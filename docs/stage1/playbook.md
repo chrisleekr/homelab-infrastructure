@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
     play1["Play 1: localhost<br/>Register worker hosts<br/>from worker_hosts_json"]:::aux
-    play2["Play 2: cluster<br/>host_setup, tailscale_node<br/>serial: 1, become"]
+    play2["Play 2: cluster<br/>host_setup or alpine_setup,<br/>tailscale_node<br/>serial: 1, become"]
     barrier["flush_handlers<br/>reboot happens HERE"]:::danger
     play3["Play 3: server<br/>kubeadm | k3s | minikube<br/>any_errors_fatal"]
     play4["Play 4: agent<br/>Worker join and upgrade<br/>serial: 1, any_errors_fatal"]
@@ -34,11 +34,11 @@ An unset or empty list adds no hosts, leaving `agent` empty and play 4 a no-op. 
 
 ### 2. Server setup on cluster
 
-`hosts: cluster`, `serial: 1`, `become: true`, roles [`host_setup`](roles/host-setup.md) then [`tailscale_node`](roles/tailscale-node.md), tags `host_setup` and `tailscale_node`
+`hosts: cluster`, `serial: 1`, `become: true`, roles [`host_setup`](roles/host-setup.md), or [`alpine_setup`](roles/alpine-setup.md) on an Alpine host, then [`tailscale_node`](roles/tailscale-node.md), tags `host_setup`, `alpine_setup` and `tailscale_node`
 
-Everything that is not Kubernetes: packages, snapd removal, multipath blacklist, sysctl, fail2ban, UFW, swap, memory cgroups.
+Its `pre_tasks` install Python with `raw` on an Alpine host that lacks it, then gather facts, because facts need Python. Then everything that is not Kubernetes: packages, snapd removal, multipath blacklist, sysctl, fail2ban, UFW, swap, memory cgroups.
 
-Handlers imported: `fail2ban.yml`, `apt-cache.yml`, `reboot.yml`.
+Handlers imported: `fail2ban.yml`, `apt-cache.yml`, `reboot.yml`, `sshd.yml`.
 
 !!! info "Why `serial: 1` here"
 
@@ -46,7 +46,7 @@ Handlers imported: `fail2ban.yml`, `apt-cache.yml`, `reboot.yml`.
 
 !!! danger "The `flush_handlers` barrier"
 
-    `post_tasks` ends with `meta: flush_handlers`. Handlers normally run at the end of a play, but this play's handlers include a **reboot**, the one that applies a memory-cgroup kernel command line change.
+    `post_tasks` ends with `meta: flush_handlers`. Handlers normally run at the end of a play, but this play's handlers include a **reboot**, the one that applies a memory-cgroup kernel command line change or the switch to `udev` on Alpine.
 
     Forcing the flush here means the reboot happens before play 3 needs a working kubelet. Remove this and a first run on a Raspberry Pi fails at kubeadm init with a cgroup error.
 
@@ -70,7 +70,7 @@ Handlers imported: `sysctl.yml`, `systemd.yml`, `minikube.yml`.
 
 `hosts: agent`, `serial: 1`, `any_errors_fatal: true`, `become: true`, tag `kubeadm_agent`
 
-Runs [`kubeadm_pre_setup`](roles/kubeadm-pre-setup.md) then [`kubeadm_agent`](roles/kubeadm-agent.md), kubeadm only. Skipped entirely when `agent` is empty ("skipping: no hosts matched").
+Runs [`kubeadm_pre_setup`](roles/kubeadm-pre-setup.md), except on Alpine, then [`kubeadm_agent`](roles/kubeadm-agent.md), kubeadm only. Skipped entirely when `agent` is empty ("skipping: no hosts matched").
 
 !!! danger "`serial: 1` is the rolling-upgrade contract"
 

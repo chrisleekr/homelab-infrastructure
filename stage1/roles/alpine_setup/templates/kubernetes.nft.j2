@@ -1,0 +1,20 @@
+# Managed by Ansible (stage1/roles/alpine_setup).
+# Alpine's base rules drop input and forwarded traffic by default. A drop is final in nftables,
+# so accept rules that Cilium and kube-proxy add to their own tables cannot undo it.
+table inet filter {
+	chain input {
+		ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } accept comment "Accept the LAN, nodes and pods"
+		tcp dport { {{ [22, ansible_port | default(22) | int] | unique | join(', ') }} } accept comment "Accept SSH"
+{# Tailnet peers come from 100.64.0.0/10, outside the LAN rule. Same four ports as host_setup opens in UFW. #}
+{% for item in host_setup_ufw_tailnet_ports | default([]) %}
+		iifname "tailscale0" {{ item.proto }} dport {{ item.port }} accept comment "Accept Kubernetes from the tailnet"
+{% endfor %}
+	}
+
+	chain forward {
+		iifname "cilium_*" accept comment "Accept traffic from Cilium"
+		oifname "cilium_*" accept comment "Accept traffic to Cilium"
+		iifname "lxc*" accept comment "Accept traffic from pods"
+		oifname "lxc*" accept comment "Accept traffic to pods"
+	}
+}

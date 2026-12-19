@@ -1,0 +1,29 @@
+# oomKill makes system-probe mount /sys/kernel/debug. A kernel built without debugfs has no such
+# folder, and the container cannot start. The probe itself only needs tracefs, so on these nodes
+# the debugfs volume and its mount point at tracefs instead. Every other setting comes from the
+# DatadogAgent.
+# https://github.com/DataDog/datadog-operator/blob/v1.32.0/docs/datadog_agent_profiles.md
+apiVersion: datadoghq.com/v1alpha1
+kind: DatadogAgentProfile
+metadata:
+  name: no-debugfs
+  namespace: ${namespace}
+spec:
+  profileAffinity:
+    profileNodeAffinity:
+      - key: node.homelab/class
+        operator: In
+        values:
+          - worker-low-android-a12
+  config:
+    override:
+      nodeAgent:
+        volumes:
+          - name: debugfs
+            hostPath:
+              path: /sys/kernel/tracing
+        containers:
+          system-probe:
+            volumeMounts:
+              - name: debugfs
+                mountPath: /sys/kernel/tracing

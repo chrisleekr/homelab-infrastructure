@@ -22,4 +22,9 @@ kubeadm_node_node_ip: "{{ node_ip | default(ansible_facts['default_ipv4']['addre
 # kubeadm's systemd drop-in sources this and appends $KUBELET_EXTRA_ARGS to ExecStart last,
 # so it wins over the --node-ip kubeadm writes into kubeadm-flags.env. It also survives
 # `kubeadm upgrade`, which regenerates kubeadm-flags.env.
-kubeadm_node_kubelet_env_path: /etc/default/kubelet
+#
+# On Alpine, OpenRC sources /etc/conf.d/kubelet for the kubelet service instead.
+kubeadm_node_kubelet_env_path: "{{ '/etc/conf.d/kubelet' if ansible_facts['os_family'] == 'Alpine' else '/etc/default/kubelet' }}"
+
+# The default containerd build needs glibc. The static one runs on Alpine's musl.
+kubeadm_node_containerd_build: "{{ 'containerd-static' if ansible_facts['os_family'] == 'Alpine' else 'containerd' }}"

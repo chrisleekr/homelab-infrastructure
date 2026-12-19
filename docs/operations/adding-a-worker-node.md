@@ -2,10 +2,11 @@
 
 Joins an additional machine to the existing kubeadm cluster as a worker.
 
-The join itself is generic: any Ubuntu machine reachable over SSH with passwordless sudo can become a worker, arm64 or amd64. Only the **image preparation** in steps 1-3 is Raspberry Pi specific, because the cloud-init seed partition only exists on Ubuntu's single-board-computer images.
+The join itself is generic: any Ubuntu or Alpine machine reachable over SSH with passwordless sudo can become a worker, arm64 or amd64. Only the **image preparation** in steps 1-3 is Raspberry Pi specific, because the cloud-init seed partition only exists on Ubuntu's single-board-computer images.
 
 - **Raspberry Pi**: start at step 1. After flashing, the only manual action is copying two files onto the SD card.
 - **Any other machine** (an amd64 mini-PC, a VM): install Ubuntu Server however you normally would, ensure SSH plus passwordless sudo for your user, then **skip to step 4**.
+- **An Alpine machine**: see [Alpine node](#alpine-node), then go to step 4.
 - **A cloud machine**: this page does not apply. Stage 0 creates the host and puts it on the tailnet, and the ordering differs enough to warrant its own page. See [Oracle free tier worker](oracle-free-tier-worker.md).
 
 ## How it works
@@ -91,6 +92,42 @@ If SSH is refused but the Pi answers `ping`, log in on a monitor as `ubuntu` wit
 
 This is the only manual touch in the process.
 
+## Alpine node
+
+Once it's in the cluster, an Alpine worker behaves like an Ubuntu one. The playbook installs Python, sets the host name, switches device management to `udev`, which Longhorn's volumes need, and turns off password logins over SSH. Only passwordless `sudo` has to be set up by hand.
+
+You need a machine running Alpine, with an ordinary user that can log in over SSH with a key. Log in to it and become root. If it has no `sudo` yet, use `su -` instead:
+
+```bash
+sudo -i
+```
+
+Set the user Ansible will log in as. **This is the only line to edit:**
+
+```bash
+NODE_USER=ubuntu
+```
+
+Then paste the rest as it is:
+
+```bash
+command -v sudo || apk add sudo
+echo "$NODE_USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/ansible
+chmod 440 /etc/sudoers.d/ansible
+```
+
+In your router, reserve the node's current address so it never changes.
+
+Back on your computer, check that Ansible will be able to use it. Put in your own user and address:
+
+```bash
+ssh ubuntu@192.168.1.102 'sudo -n true && echo "passwordless sudo OK"'
+```
+
+You should see `passwordless sudo OK`. Now carry on with step 4. Use the same user there, and put the Alpine node **last** in the list. Workers are set up one after another and the first problem stops the run, so a new node at the end can't hold up the others. The `name` you give it there also becomes its host name.
+
+The playbook checks the node before it changes anything and tells you what's missing. If it complains about the kernel, see [Custom kernel for an Alpine node](alpine-custom-kernel.md). The first run restarts the node once, to start `udev`, and waits for it to come back.
+
 ## 4. Declare the node
 
 Set the `worker_hosts_json` secret in Bitwarden (raw JSON value, no `\"` escaping needed, since `bws run` injects it natively). One JSON object per worker:
@@ -109,6 +146,8 @@ Every key is documented in [Inventory and groups](../stage1/inventory.md#declari
 
 `port` is not one of them. Leave it out, or set it to `22`, as step 2 explains.
 
+If host Tailscale is on (`tailscale_node_enable` is `true`), also give the worker a `tailscale_hostname_suffix`, such as `worker-02`, and store a new single-use auth key as `tailscale_auth_key` before the run. Nodes that have already joined never read the key again. [`tailscale_node`](../stage1/roles/tailscale-node.md#generating-the-auth-key) explains how to make one.
+
 Adding a second worker means appending a second object. No YAML changes.
 
 ## 5. Provision and join
@@ -117,7 +156,15 @@ Adding a second worker means appending a second object. No YAML changes.
 task stage1:ansible:playbook:worker
 ```
 
-This runs host hardening, installs the container runtime and kubelet, and joins the node. On cgroup v2 (Ubuntu 22.04+, what this repo targets) the memory cgroup controller is already on, so nothing reboots. Only a legacy cgroup v1 image triggers the one-time reboot.
+That goes through **every** worker, and also installs Ubuntu package updates on the ones you already have. To leave those alone and only set up the new one, run this instead, with your node's name:
+
+```bash
+cd stage1 && ansible-playbook --ask-become-pass -i inventories/inventory.yml site.yml --limit 'localhost:worker-02' --skip-tags post_setup
+```
+
+Ansible warns `Could not match supplied host pattern` at the start. That's fine: it only learns about the node once the playbook is running.
+
+The playbook runs host hardening, installs the container runtime and kubelet, and joins the node. On cgroup v2 (Ubuntu 22.04+, what this repo targets) the memory cgroup controller is already on, so nothing reboots. Only a legacy cgroup v1 image triggers the one-time reboot.
 
 The architecture is detected per host, so an arm64 worker joining an amd64 control plane gets arm64 binaries automatically. Nothing needs setting for this.
 
@@ -166,22 +213,22 @@ Three ways to change the policy, in increasing order of scope:
 
 ## Harden the worker after join
 
-The seed leaves password auth on so a wrong SSH key cannot lock you out during bring-up. Once the node has joined and key-based SSH is confirmed working, close that hatch:
+The playbook does this on every worker, Ubuntu and Alpine. It writes `/etc/ssh/sshd_config.d/00-hardening.conf`, which turns off password, keyboard-interactive and root logins, then reloads sshd. It runs after Ansible has logged in with a key, so key logins are known to work. The control plane is left as it is.
+
+The seed leaves password logins on, so a wrong SSH key cannot lock you out during bring-up. The first playbook run turns them off.
+
+Check on the worker that it took effect. Both lines must end in `no`:
 
 ```bash
-# confirm key auth works first. This must succeed WITHOUT prompting for a password:
-ssh -o PasswordAuthentication=no ubuntu@192.168.1.102 true && echo "key auth OK"
+sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'
+```
 
-# then disable password auth and lock the password
-sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config.d/*.conf 2>/dev/null
-# 00-, not 99-: sshd takes the first value it reads for a keyword and expands Include
-# globs in lexical order, so a high number loses to cloud-init's own 50-cloud-init.conf.
-echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf
-sudo passwd -l ubuntu
-sudo systemctl restart ssh
+If the node says `sshd` is not found, it runs the PAM build of OpenSSH, so use `sudo sshd.pam -T` there.
 
-# confirm it actually took effect, rather than being shadowed by another drop-in
-sudo sshd -T | grep passwordauthentication   # must be no
+You can also lock the user's password, so it cannot be used at the console either. Only do this when sudo works without a password, otherwise sudo stops working. The command checks that first:
+
+```bash
+sudo -n true && sudo passwd -l ubuntu
 ```
 
 ## Changing the SSH port later

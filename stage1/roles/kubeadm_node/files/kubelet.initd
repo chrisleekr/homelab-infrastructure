@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# Managed by Ansible (stage1/roles/kubeadm_node).
+
+# kubeadm writes this file during join and upgrade.
+[ -r /var/lib/kubelet/kubeadm-flags.env ] && . /var/lib/kubelet/kubeadm-flags.env
+
+supervisor=supervise-daemon
+description="Kubernetes node agent"
+command=/usr/local/bin/kubelet
+# KUBELET_EXTRA_ARGS comes from /etc/conf.d/kubelet. Last, so it wins over kubeadm's flags.
+command_args="--bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf --config=/var/lib/kubelet/config.yaml $KUBELET_KUBEADM_ARGS $KUBELET_EXTRA_ARGS"
+output_logger="logger -t kubelet"
+error_logger="logger -t kubelet"
+# kubelet exits until the node has joined, so never give up restarting it.
+respawn_delay=10
+respawn_max=0
+
+export PATH="/usr/local/sbin:/usr/local/bin:$PATH"
+
+depend() {
+	need net containerd
+}

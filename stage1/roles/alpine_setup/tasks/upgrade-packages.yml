@@ -1,0 +1,59 @@
+---
+# Nothing else installs security updates on an Alpine node. Skip with `--skip-tags system_upgrade`.
+- name: Upgrade packages
+  community.general.apk:
+    upgrade: true
+    update_cache: true
+
+# A kernel upgrade deletes the modules of the running kernel, so volumes and Cilium can no longer
+# load theirs. Checking the directory, not the upgrade result, also repairs an interrupted run.
+- name: Check that the running kernel still has its modules
+  ansible.builtin.stat:
+    path: "/lib/modules/{{ ansible_facts['kernel'] }}/modules.dep"
+  register: alpine_setup_running_modules
+
+- name: Check whether this node has joined the cluster
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: alpine_setup_joined
+
+# import_role, not include_role: `--tags system_upgrade` must also select the drain.
+- name: Restart on the new kernel
+  when: not alpine_setup_running_modules.stat.exists
+  vars:
+    kubeadm_node_name: "{{ inventory_hostname }}"
+  block:
+    - name: Drain the node
+      ansible.builtin.import_role:
+        name: kubeadm_node
+        tasks_from: node-drain.yml
+      when: alpine_setup_joined.stat.exists
+
+    - name: Restart the node
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        msg: "Restarting on the kernel Ansible installed"
+
+    - name: Read the new boot ID
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      register: alpine_setup_boot_id
+      changed_when: false
+
+    # The API server reports the old Ready status for a while, so wait for the new boot ID as well.
+    - name: Wait for the node to be Ready again
+      ansible.builtin.command: >-
+        kubectl get node {{ kubeadm_node_name }}
+        -o jsonpath='{.status.nodeInfo.bootID} {.status.conditions[?(@.type=="Ready")].status}'
+      delegate_to: "{{ groups['server'][0] }}"
+      register: alpine_setup_ready
+      until: alpine_setup_ready.stdout == alpine_setup_boot_id.stdout ~ ' True'
+      retries: 30
+      delay: 10
+      changed_when: false
+      when: alpine_setup_joined.stat.exists
+  always:
+    - name: Uncordon the node
+      ansible.builtin.import_role:
+        name: kubeadm_node
+        tasks_from: node-uncordon.yml
+      when: alpine_setup_joined.stat.exists

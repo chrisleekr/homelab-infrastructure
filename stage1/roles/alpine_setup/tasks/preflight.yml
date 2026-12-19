@@ -1,0 +1,109 @@
+---
+# Alpine runs on many kernels, vendor ones included. Check before changing anything, because each
+# gap otherwise shows up after the join, as a crash loop or a volume that never attaches.
+- name: Read the address of this process's stack
+  ansible.builtin.command: grep -F '[stack]' /proc/self/maps
+  register: alpine_setup_stack
+  changed_when: false
+
+# Envoy's memory allocator assumes 48-bit addresses. With 39 bits cilium-envoy crash-loops.
+# The stack sits at the top of the address space: 12 hex digits with 48 bits, 10 with 39.
+- name: Assert that programs get 48-bit addresses
+  ansible.builtin.assert:
+    that: alpine_setup_stack.stdout.split('-')[0] | length >= 12
+    fail_msg: "Kernel {{ ansible_facts['kernel'] }} gives programs fewer than 48 address bits, so cilium-envoy cannot start. Build it with CONFIG_ARM64_VA_BITS_48=y."
+    quiet: true
+
+# BusyBox's modprobe has no -n option, so without kmod the next check would report every module as missing.
+- name: Look for kmod
+  ansible.builtin.command: apk info -e kmod
+  register: alpine_setup_kmod
+  changed_when: false
+  failed_when: false
+
+- name: Assert that kmod is installed
+  ansible.builtin.assert:
+    that: alpine_setup_kmod.rc == 0
+    fail_msg: "kmod is missing, so the kernel modules cannot be checked. Install it with apk add kmod."
+    quiet: true
+
+- name: Find the kernels that have modules
+  ansible.builtin.find:
+    paths: /lib/modules
+    patterns: modules.dep
+    recurse: true
+    depth: 2
+  register: alpine_setup_kernels
+
+# A kernel upgrade deletes the modules of the running kernel, and upgrade-packages.yml then restarts the
+# node. If a run stopped in between, check the kernel that starts next, so this run gets to that restart.
+- name: Check that the kernel has what Kubernetes, Cilium and Longhorn load
+  vars:
+    alpine_setup_releases: "{{ alpine_setup_kernels.files | map(attribute='path') | map('dirname') | map('basename') | sort }}"
+    alpine_setup_release: "{{ [ansible_facts['kernel']] | intersect(alpine_setup_releases) | first | default(alpine_setup_releases | last | default(ansible_facts['kernel'])) }}"
+  block:
+    - name: Look for each kernel module
+      ansible.builtin.command: "modprobe -n -S {{ alpine_setup_release }} {{ item }}"
+      loop: "{{ alpine_setup_kernel_modules }}"
+      register: alpine_setup_modules
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that no kernel module is missing
+      ansible.builtin.assert:
+        that: alpine_setup_missing | length == 0
+        fail_msg: "Kernel {{ alpine_setup_release }} lacks: {{ alpine_setup_missing | join(', ') }}. Install or build a kernel that has them."
+        quiet: true
+      vars:
+        alpine_setup_missing: "{{ alpine_setup_modules.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+
+# apk's containerd owns the same /etc/init.d/containerd this playbook installs, and Docker would
+# use the containerd that Kubernetes drains, upgrades and restarts.
+- name: Look for another container runtime
+  ansible.builtin.command: apk info -e docker-engine containerd containerd-openrc
+  register: alpine_setup_runtimes
+  changed_when: false
+  failed_when: false
+
+- name: Assert that no other container runtime is installed
+  ansible.builtin.assert:
+    that: alpine_setup_runtimes.stdout | length == 0
+    fail_msg: "Remove these packages and whatever depends on them with apk del: {{ alpine_setup_runtimes.stdout_lines | join(', ') }}"
+    quiet: true
+
+- name: Look for udev's network card renaming rules
+  ansible.builtin.command: apk info -e eudev-netifnames
+  register: alpine_setup_netifnames
+  changed_when: false
+  failed_when: false
+
+- name: Check whether udev manages devices
+  ansible.builtin.stat:
+    path: /etc/runlevels/sysinit/udev
+  register: alpine_setup_udev
+
+# With these rules, the restart after the switch to udev renames the network cards and cuts the connection.
+- name: Assert that the switch to udev keeps network card names
+  ansible.builtin.assert:
+    that: alpine_setup_udev.stat.exists or alpine_setup_netifnames.stdout | length == 0
+    fail_msg: "eudev-netifnames is installed, so starting udev would rename the network cards. Remove it with apk del eudev-netifnames, or switch at the console: setup-devd udev && reboot"
+    quiet: true
+
+- name: Check whether Tailscale has already run on this node
+  ansible.builtin.stat:
+    path: "{{ tailscale_node_state_path }}"
+  register: alpine_setup_tailscale_state
+
+- name: Look for Tailscale's iptables mode
+  ansible.builtin.command: grep -E '^firewall_mode="?iptables' /etc/conf.d/tailscale
+  register: alpine_setup_tailscale_mode
+  changed_when: false
+  failed_when: false
+
+# tailscale_node sets this mode only when it joins a node. The nftables rules of one that joined before
+# stay until a reboot, and they stop Cilium from adding its own.
+- name: Assert that Tailscale does not use nftables mode
+  ansible.builtin.assert:
+    that: not alpine_setup_tailscale_state.stat.exists or alpine_setup_tailscale_mode.rc == 0
+    fail_msg: "Tailscale runs in nftables mode here, so pods could not reach the API server. Set firewall_mode=\"iptables\" in /etc/conf.d/tailscale and reboot."
+    quiet: true
