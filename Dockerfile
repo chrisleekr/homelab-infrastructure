@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
@@ -10,9 +10,9 @@ ARG KUBECTL_VERSION=1.37.4
 # https://github.com/helm/helm/releases
 ARG HELM_VERSION=4.3.3
 # https://github.com/opentofu/opentofu/releases
-ARG OPENTOFU_VERSION=1.13.11
-ARG OPENTOFU_SHA256_AMD64=3bbd03884e96daa05e11c94ae3d785ba4506d945993c636868eb9b847e3298ba
-ARG OPENTOFU_SHA256_ARM64=9ac9aba534832edfa9d667a818841374ec04c3355dd22d746fc3ca66a50f4c6a
+ARG OPENTOFU_VERSION=1.13.12
+ARG OPENTOFU_SHA256_AMD64=8b3aaaedb04ee0744419d9af85b19f86f7c2e9573c1624bb6cadd3d7ed4634db
+ARG OPENTOFU_SHA256_ARM64=b7e63253f186194c3b6f3a394dc6b80ee3eda728d65014997cc38cec9d40f6cc
 # https://github.com/go-task/task/releases
 ARG TASKFILE_VERSION=3.55.0
 # https://github.com/aquasecurity/trivy/releases
@@ -44,6 +44,12 @@ SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 
 RUN set -eux; \
   \
+  # The base image ships busybox 1.38.0-r9, which has CVE-2026-124747. Upgrade takes the fixed build
+  # where the architecture has one (amd64 now), and does nothing where it does not yet (arm64).
+  apk upgrade --no-cache busybox busybox-binsh ssl_client; \
+  \
+  # Alpine has the fix for CVE-2026-119586 (sqlite-libs r1) on amd64 but not yet on arm64, so an exact
+  # pin cannot install on both. Pin 3.54.1-r1 once arm64 has it.
   apk add --no-cache \
   ca-certificates=20261020-r0 \
   curl=8.24.0-r0 \
@@ -54,6 +60,7 @@ RUN set -eux; \
   graphviz=12.2.1-r3 \
   python3=3.14.11-r0 \
   pre-commit=4.6.2-r0 \
+  "sqlite-libs>=3.54.1-r0" \
   shellcheck=0.11.0-r2 \
   bash-completion=2.18.0-r0 \
   && \

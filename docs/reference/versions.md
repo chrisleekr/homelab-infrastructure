@@ -17,7 +17,7 @@ What the Docker image ships. Bump with `task versions:bump`, which edits the `Do
 |------|---------|
 | kubectl | 1.37.4 |
 | helm | 4.3.3 |
-| opentofu | 1.13.11 |
+| opentofu | 1.13.12 |
 | taskfile | 3.55.0 |
 | trivy | 0.77.0 |
 | tflint | v0.66.0 |
@@ -36,17 +36,17 @@ What Stage 1 installs: node binaries, plus the MetalLB and metrics-server charts
 | kubectl | 1.37.4 | <https://kubernetes.io/releases/> |
 | kubelet systemd unit | 0.24.1 | <https://github.com/kubernetes/release/releases> |
 | containerd | 2.4.3 | <https://github.com/containerd/containerd/releases> |
-| runc | 1.6.0 | <https://github.com/opencontainers/runc/releases> |
+| runc | 1.6.1 | <https://github.com/opencontainers/runc/releases> |
 | crictl | 1.37.0 | <https://github.com/kubernetes-sigs/cri-tools/releases> |
 | nerdctl | 2.4.4 | <https://github.com/containerd/nerdctl/releases> |
 | CNI plugins | 1.10.0 | <https://github.com/containernetworking/plugins/releases> |
-| Cilium | 1.20.5 | <https://github.com/cilium/cilium/releases> |
+| Cilium | 1.20.6 | <https://github.com/cilium/cilium/releases> |
 | Cilium CLI | 0.20.3 | <https://github.com/cilium/cilium-cli/releases> |
 | MetalLB chart | 0.16.2 | <https://github.com/metallb/metallb/releases> |
 | metrics-server chart | 3.14.0 | <https://github.com/kubernetes-sigs/metrics-server/releases> |
 | pluto | 5.24.7 | <https://github.com/FairwindsOps/pluto/releases> |
 | minikube | 1.39.0 | |
-| k3s | v1.37.3+k3s1 | |
+| k3s | v1.37.4+k3s1 | |
 <!-- VERSIONS_END:cluster-components -->
 
 !!! warning "Cilium has two independent pins"

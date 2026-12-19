@@ -3,7 +3,7 @@
 set -e
 
 mkdir -p container
-cp -r scripts/container/* container
+cp -R scripts/container/* container
 
 # "$@" forwards every argument from `task docker:build -- ...`, not just the first.
 # --load required for Docker Buildx to load image into local Docker daemon

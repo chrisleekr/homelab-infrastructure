@@ -4,7 +4,7 @@ collections:
     version: ">=2.2.2"
 
   - name: community.general
-    version: ">=14.0.1"
+    version: ">=14.1.0"
 
   - name: kubernetes.core
     # Never go below 6.4.0: older releases call the removed `helm list --all` flag and fail on Helm 4.

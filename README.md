@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/chrisleekr/homelab-infrastructure/actions/workflows/push.yml/badge.svg)](https://github.com/chrisleekr/homelab-infrastructure/actions/workflows/push.yml)
 [![Container Security](https://github.com/chrisleekr/homelab-infrastructure/actions/workflows/container-security.yml/badge.svg)](https://github.com/chrisleekr/homelab-infrastructure/actions/workflows/container-security.yml)
-[![OpenTofu](https://img.shields.io/badge/opentofu-1.13.11-blue)](https://opentofu.org/)
+[![OpenTofu](https://img.shields.io/badge/opentofu-1.13.12-blue)](https://opentofu.org/)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-1.37.4-blue)](https://kubernetes.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -67,7 +67,7 @@ Pinned in `Dockerfile`, synced here by `scripts/sync-versions.sh`.
 |------|---------|
 | kubectl | 1.37.4 |
 | helm | 4.3.3 |
-| opentofu | 1.13.11 |
+| opentofu | 1.13.12 |
 | taskfile | 3.55.0 |
 | trivy | 0.77.0 |
 <!-- VERSIONS_END - Do not remove this comment -->

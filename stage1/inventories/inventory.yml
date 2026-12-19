@@ -57,7 +57,7 @@ cluster:
 
     ########################
     # Start: Kubeadm
-    runc_version: "1.6.0" # https://github.com/opencontainers/runc/releases
+    runc_version: "1.6.1" # https://github.com/opencontainers/runc/releases
     cni_version: "1.10.0" # https://github.com/containernetworking/plugins/releases
     crictl_version: "1.37.0" # https://github.com/kubernetes-sigs/cri-tools/releases
     containerd_version: "2.4.3" # https://github.com/containerd/containerd/releases
@@ -73,7 +73,7 @@ cluster:
     # move independently, so gating an agent upgrade on the CLI version compares unrelated
     # numbers.
     # IMPORTANT: The only tested upgrade and rollback path is between consecutive minor releases. Always perform upgrades and rollbacks between one minor release at a time. Additionally, always update to the latest patch release of your current version before attempting an upgrade.
-    cilium_version: "1.20.5" # https://github.com/cilium/cilium/releases
+    cilium_version: "1.20.6" # https://github.com/cilium/cilium/releases
     cilium_cli_version: "0.20.3" # https://github.com/cilium/cilium-cli/releases
 
     # Split avoided the 1.20.0 ADS livelock (cilium#47624). The fix, an Envoy image bump
@@ -177,7 +177,7 @@ cluster:
     # k3s_server reinstalls any node older than this pin. Kubernetes upgrades one minor at a time,
     # so an existing v1.34.x cluster must step through v1.35.x before taking this pin.
     # https://docs.k3s.io/upgrades/manual
-    k3s_version: v1.37.3+k3s1
+    k3s_version: v1.37.4+k3s1
     token: '{{ lookup("env", "k3s_token") or ""}}'
     api_endpoint: "{{ hostvars[groups['server'][0]]['ansible_host'] | default(groups['server'][0]) }}"
     extra_server_args: "{{ lookup('env', 'k3s_extra_server_args') or '' }}"

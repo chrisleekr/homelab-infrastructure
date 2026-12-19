@@ -63,6 +63,90 @@ vulnerabilities:
       - pkg:golang/golang.org/x/net@v0.57.0
     statement: reachable, but needs a malicious HTTPS server that OpenTofu is configured to use, and only wastes CPU in a command run by hand
     expired_at: 2026-12-31
+  # No release of helm, kubectl, task, tflint or trivy is built with Go 1.27.5 or 1.26.12 yet. Drop
+  # these when they are. OpenTofu already is, and is listed only where its golang.org/x/net matches.
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/kubectl
+      - usr/local/bin/task
+      - usr/local/bin/tflint
+      - usr/local/bin/tofu
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.26.11
+      - pkg:golang/stdlib@v1.27.4
+      - pkg:golang/golang.org/x/net@v0.57.0
+      - pkg:golang/golang.org/x/net@v0.62.0
+      - pkg:golang/golang.org/x/net@v0.63.0
+    statement: only wastes CPU, and needs a hostile host name, while these tools only contact hosts the maintainer chose
+    expired_at: 2026-12-31
+  - id: CVE-2026-97047
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/kubectl
+      - usr/local/bin/task
+      - usr/local/bin/tflint
+      - usr/local/bin/tofu
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.26.11
+      - pkg:golang/stdlib@v1.27.4
+      - pkg:golang/golang.org/x/net@v0.57.0
+      - pkg:golang/golang.org/x/net@v0.62.0
+      - pkg:golang/golang.org/x/net@v0.63.0
+    statement: only affects servers and reverse proxies, and the toolbox runs these tools as clients
+    expired_at: 2026-12-31
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/kubectl
+      - usr/local/bin/task
+      - usr/local/bin/tflint
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.26.11
+      - pkg:golang/stdlib@v1.27.4
+    statement: only affects programs that accept form uploads or proxy requests, and the toolbox runs these tools as clients
+    expired_at: 2026-12-31
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/kubectl
+      - usr/local/bin/task
+      - usr/local/bin/tflint
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.26.11
+      - pkg:golang/stdlib@v1.27.4
+    statement: only affects programs that accept form uploads, and the toolbox runs these tools as clients
+    expired_at: 2026-12-31
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/task
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.27.4
+    statement: only wastes CPU and memory, and needs a hostile server that a tool is pointed at by hand
+    expired_at: 2026-12-31
+  - id: CVE-2026-97053
+    paths:
+      - usr/local/bin/helm
+      - usr/local/bin/kubectl
+      - usr/local/bin/task
+      - usr/local/bin/tflint
+      - usr/local/bin/trivy
+    purls:
+      - pkg:golang/stdlib@v1.26.10
+      - pkg:golang/stdlib@v1.26.11
+      - pkg:golang/stdlib@v1.27.4
+    statement: only affects clients behind an https:// proxy, and the toolbox sets none
+    expired_at: 2026-12-31
 
 misconfigurations:
   # Dockerfile checks - acceptable for this use case
