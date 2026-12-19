@@ -63,7 +63,8 @@ vulnerabilities:
       - pkg:golang/golang.org/x/net@v0.57.0
     statement: reachable, but needs a malicious HTTPS server that OpenTofu is configured to use, and only wastes CPU in a command run by hand
     expired_at: 2026-12-31
-  # No release of these tools is built with Go 1.27.5 or 1.26.12 yet. Drop these when they are.
+  # No release of helm, kubectl, task, tflint or trivy is built with Go 1.27.5 or 1.26.12 yet. Drop
+  # these when they are. OpenTofu already is, and is listed only where its golang.org/x/net matches.
   - id: CVE-2026-97044
     paths:
       - usr/local/bin/helm
@@ -104,7 +105,6 @@ vulnerabilities:
       - usr/local/bin/kubectl
       - usr/local/bin/task
       - usr/local/bin/tflint
-      - usr/local/bin/tofu
       - usr/local/bin/trivy
     purls:
       - pkg:golang/stdlib@v1.26.10
@@ -118,7 +118,6 @@ vulnerabilities:
       - usr/local/bin/kubectl
       - usr/local/bin/task
       - usr/local/bin/tflint
-      - usr/local/bin/tofu
       - usr/local/bin/trivy
     purls:
       - pkg:golang/stdlib@v1.26.10
@@ -130,7 +129,6 @@ vulnerabilities:
     paths:
       - usr/local/bin/helm
       - usr/local/bin/task
-      - usr/local/bin/tofu
       - usr/local/bin/trivy
     purls:
       - pkg:golang/stdlib@v1.27.4
@@ -142,7 +140,6 @@ vulnerabilities:
       - usr/local/bin/kubectl
       - usr/local/bin/task
       - usr/local/bin/tflint
-      - usr/local/bin/tofu
       - usr/local/bin/trivy
     purls:
       - pkg:golang/stdlib@v1.26.10
