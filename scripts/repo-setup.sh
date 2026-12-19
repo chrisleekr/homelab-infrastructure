@@ -53,8 +53,9 @@ else
   echo "Python $PYTHON_VERSION is already installed."
 fi
 
-# If current python version is not python version, then switch to python version
-if ! grep -q "$PYTHON_VERSION" <<<"$(pyenv version)"; then
+# If current python version is not python version, then switch to python version.
+# pyenv version fails when a selected version is missing, but still prints the others.
+if ! current_version=$(pyenv version) || ! grep -q "$PYTHON_VERSION" <<<"$current_version"; then
   echo "Switching to Python $PYTHON_VERSION..."
   pyenv global "$PYTHON_VERSION"
 else
