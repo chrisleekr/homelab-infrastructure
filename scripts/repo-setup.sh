@@ -46,7 +46,7 @@ if ! grep -q "PYENV_ROOT" ~/.config/fish/config.fish; then
 fi
 
 # If python version is not installed, install it
-if ! pyenv versions | grep -q "$PYTHON_VERSION"; then
+if ! grep -q "$PYTHON_VERSION" <<<"$(pyenv versions)"; then
   echo "Python $PYTHON_VERSION is not installed. Installing Python $PYTHON_VERSION..."
   pyenv install "$PYTHON_VERSION"
 else
@@ -54,7 +54,7 @@ else
 fi
 
 # If current python version is not python version, then switch to python version
-if ! pyenv version | grep -q "$PYTHON_VERSION"; then
+if ! grep -q "$PYTHON_VERSION" <<<"$(pyenv version)"; then
   echo "Switching to Python $PYTHON_VERSION..."
   pyenv global "$PYTHON_VERSION"
 else

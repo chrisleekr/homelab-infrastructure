@@ -861,7 +861,7 @@ variable "litellm_ui_paths" {
 variable "litellm_image_tag" {
   description = "Tag for ghcr.io/berriai/litellm. Must match the tag the vendored LiteLLM chart was copied from"
   type        = string
-  default     = "1.113.5"
+  default     = "1.114.2"
 }
 
 variable "litellm_postgres_image_tag" {
@@ -974,7 +974,7 @@ variable "cloudflare_tunnel_chart_version" {
 variable "cloudflare_tunnel_image_tag" {
   description = "cloudflared image tag to pin. Empty uses the chart default, which is `latest`. Reference: https://github.com/cloudflare/cloudflared/releases"
   type        = string
-  default     = "2026.12.0" # chart appVersion is "latest", so empty would leave cloudflared unpinned
+  default     = "2026.12.2" # chart appVersion is "latest", so empty would leave cloudflared unpinned
 }
 
 variable "cloudflare_tunnel_replica_count" {

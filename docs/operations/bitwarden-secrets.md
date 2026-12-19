@@ -351,7 +351,7 @@ An exported `TF_VAR_argocd_rbac_policy_default` overrides the Terraform default 
 | `TF_VAR_litellm_storage_size` | | `10Gi` | Postgres volume size |
 | `TF_VAR_litellm_storage_class_name` | | `longhorn` | Storage class |
 | `TF_VAR_litellm_ui_paths` | | `["/ui","/sso","/litellm-asset-prefix","/fallback/login","/login","/docs","/redoc","/openapi.json","/routes","/config/yaml","/public"]` | Paths routed behind oauth2-proxy. Anything omitted is served unauthenticated |
-| `TF_VAR_litellm_image_tag` | | `1.113.5` | `ghcr.io/berriai/litellm` pin. Must match the vendored chart's source tag |
+| `TF_VAR_litellm_image_tag` | | `1.114.2` | `ghcr.io/berriai/litellm` pin. Must match the vendored chart's source tag |
 | `TF_VAR_litellm_postgres_image_tag` | | `19.0-alpine` | Must end in `-alpine`: the pod sets `fs_group = 70` |
 | `TF_VAR_litellm_replicas` | | `1` | Replica count |
 | `TF_VAR_litellm_master_key` | 🔑 | `echo "sk-$(openssl rand -hex 24)"` | Admin and API superuser key |
@@ -389,7 +389,7 @@ Rotating `TF_VAR_omniroute_api_key_secret` (`API_KEY_SECRET`) or `TF_VAR_omnirou
 | `TF_VAR_cloudflare_tunnel_enable` | | `false` | Enable the tunnel |
 | `TF_VAR_cloudflare_tunnel_token` | 🔑 | Cloudflare → Zero Trust → Networks → Tunnels → copy `--token` `eyJ…` | cloudflared connector auth |
 | `TF_VAR_cloudflare_tunnel_chart_version` | | `0.1.2` | Helm chart version |
-| `TF_VAR_cloudflare_tunnel_image_tag` | | `2026.11.1` | cloudflared image tag. Empty uses the chart default, which is `latest` |
+| `TF_VAR_cloudflare_tunnel_image_tag` | | `2026.12.2` | cloudflared image tag. Empty uses the chart default, which is `latest` |
 | `TF_VAR_cloudflare_tunnel_replica_count` | | `2` | Replica count |
 
 ### Stage 2: Istio Gateway
