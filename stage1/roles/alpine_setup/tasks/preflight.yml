@@ -27,20 +27,35 @@
     fail_msg: "kmod is missing, so the kernel modules cannot be checked. Install it with apk add kmod."
     quiet: true
 
-- name: Check that the kernel has what Kubernetes, Cilium and Longhorn load
-  ansible.builtin.command: "modprobe -n {{ item }}"
-  loop: "{{ alpine_setup_kernel_modules }}"
-  register: alpine_setup_modules
-  changed_when: false
-  failed_when: false
+- name: Find the kernels that have modules
+  ansible.builtin.find:
+    paths: /lib/modules
+    patterns: modules.dep
+    recurse: true
+    depth: 2
+  register: alpine_setup_kernels
 
-- name: Assert that no kernel module is missing
-  ansible.builtin.assert:
-    that: alpine_setup_missing | length == 0
-    fail_msg: "Kernel {{ ansible_facts['kernel'] }} lacks: {{ alpine_setup_missing | join(', ') }}. Install or build a kernel that has them."
-    quiet: true
+# A kernel upgrade deletes the modules of the running kernel, and upgrade-packages.yml then restarts the
+# node. If a run stopped in between, check the kernel that starts next, so this run gets to that restart.
+- name: Check that the kernel has what Kubernetes, Cilium and Longhorn load
   vars:
-    alpine_setup_missing: "{{ alpine_setup_modules.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    alpine_setup_releases: "{{ alpine_setup_kernels.files | map(attribute='path') | map('dirname') | map('basename') | sort }}"
+    alpine_setup_release: "{{ [ansible_facts['kernel']] | intersect(alpine_setup_releases) | first | default(alpine_setup_releases | last | default(ansible_facts['kernel'])) }}"
+  block:
+    - name: Look for each kernel module
+      ansible.builtin.command: "modprobe -n -S {{ alpine_setup_release }} {{ item }}"
+      loop: "{{ alpine_setup_kernel_modules }}"
+      register: alpine_setup_modules
+      changed_when: false
+      failed_when: false
+
+    - name: Assert that no kernel module is missing
+      ansible.builtin.assert:
+        that: alpine_setup_missing | length == 0
+        fail_msg: "Kernel {{ alpine_setup_release }} lacks: {{ alpine_setup_missing | join(', ') }}. Install or build a kernel that has them."
+        quiet: true
+      vars:
+        alpine_setup_missing: "{{ alpine_setup_modules.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
 
 # apk's containerd owns the same /etc/init.d/containerd this playbook installs, and Docker would
 # use the containerd that Kubernetes drains, upgrades and restarts.
