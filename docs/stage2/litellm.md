@@ -53,7 +53,7 @@ Still public by design, and deliberately not gated:
 | `litellm_enable` | bool | `false` | Module gate. Everything below is inert while false |
 | `litellm_domain` | string | `litellm.chrislee.local` | Single host serving both `/v1` and `/ui` |
 | `litellm_ui_paths` | list(string) | `["/ui", "/sso", "/litellm-asset-prefix", "/fallback/login", "/login", "/docs", "/redoc", "/openapi.json", "/routes", "/config/yaml", "/public"]` | Paths gated by oauth2-proxy. Omissions stay unauthenticated |
-| `litellm_image_tag` | string | `1.114.2` | `ghcr.io/berriai/litellm` pin. Must match the tag the vendored chart was copied from |
+| `litellm_image_tag` | string | `1.115.0` | `ghcr.io/berriai/litellm` pin. Must match the tag the vendored chart was copied from |
 | `litellm_postgres_image_tag` | string | `19.0-alpine` | Must end in `-alpine`: the pod sets `fs_group = 70` |
 | `litellm_replicas` | number | `1` | Proxy replicas, minimum 1 |
 | `litellm_storage_class_name` | string | `longhorn` | Postgres volume storage class |
