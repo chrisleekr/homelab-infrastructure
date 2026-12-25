@@ -10,9 +10,9 @@ ARG KUBECTL_VERSION=1.37.4
 # https://github.com/helm/helm/releases
 ARG HELM_VERSION=4.3.3
 # https://github.com/opentofu/opentofu/releases
-ARG OPENTOFU_VERSION=1.13.12
-ARG OPENTOFU_SHA256_AMD64=8b3aaaedb04ee0744419d9af85b19f86f7c2e9573c1624bb6cadd3d7ed4634db
-ARG OPENTOFU_SHA256_ARM64=b7e63253f186194c3b6f3a394dc6b80ee3eda728d65014997cc38cec9d40f6cc
+ARG OPENTOFU_VERSION=1.13.13
+ARG OPENTOFU_SHA256_AMD64=fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068
+ARG OPENTOFU_SHA256_ARM64=166c14e6ac6f13425a17f6167a2871f319ce6064c010d80b20138cc9047da235
 # https://github.com/go-task/task/releases
 ARG TASKFILE_VERSION=3.55.0
 # https://github.com/aquasecurity/trivy/releases
@@ -24,7 +24,7 @@ ARG TFLINT_SHA256_ARM64=1105a0a5ddee7cdac7957a3475571a946b839192ea1bc0c722c6c468
 # https://github.com/bitwarden/sdk-sm/releases
 ARG BWS_VERSION=2.1.0
 # https://github.com/oracle/oci-cli/releases
-ARG OCI_CLI_VERSION=3.99.0
+ARG OCI_CLI_VERSION=3.99.1
 
 # Fail before installing target-specific binaries into a mismatched base image.
 RUN case "${TARGETARCH}:$(apk --print-arch)" in \
@@ -44,12 +44,10 @@ SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 
 RUN set -eux; \
   \
-  # The base image ships busybox 1.38.0-r9, which has CVE-2026-124747. Upgrade takes the fixed build
-  # where the architecture has one (amd64 now), and does nothing where it does not yet (arm64).
+  # The base image ships busybox 1.38.0-r9, which has CVE-2026-124747. Upgrade takes the fixed build.
   apk upgrade --no-cache busybox busybox-binsh ssl_client; \
   \
-  # Alpine has the fix for CVE-2026-119586 (sqlite-libs r1) on amd64 but not yet on arm64, so an exact
-  # pin cannot install on both. Pin 3.54.1-r1 once arm64 has it.
+  # sqlite-libs 3.54.1-r1 fixes CVE-2026-119586.
   apk add --no-cache \
   ca-certificates=20261020-r0 \
   curl=8.24.0-r0 \
@@ -60,7 +58,7 @@ RUN set -eux; \
   graphviz=12.2.1-r3 \
   python3=3.14.11-r0 \
   pre-commit=4.6.2-r0 \
-  "sqlite-libs>=3.54.1-r0" \
+  sqlite-libs=3.54.1-r1 \
   shellcheck=0.11.0-r2 \
   bash-completion=2.18.0-r0 \
   && \
@@ -116,7 +114,7 @@ RUN set -eux; \
   # needs a stateless API call OpenTofu cannot make.
   #
   # Its own venv, not the Ansible one: oci-cli caps PyYAML and cryptography (<=6.0.3 and <51 at
-  # 3.99.0), so sharing a venv would silently downgrade those packages under Ansible. Nothing
+  # 3.99.1), so sharing a venv would silently downgrade those packages under Ansible. Nothing
   # here imports oci as a library, so a symlinked console script is all that is needed.
   # System python by absolute path because the Ansible venv is active at this point.
   /usr/bin/python3 -m venv /opt/oci-cli && \

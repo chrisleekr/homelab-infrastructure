@@ -60,8 +60,8 @@ cluster:
     runc_version: "1.6.1" # https://github.com/opencontainers/runc/releases
     cni_version: "1.10.0" # https://github.com/containernetworking/plugins/releases
     crictl_version: "1.37.0" # https://github.com/kubernetes-sigs/cri-tools/releases
-    containerd_version: "2.4.3" # https://github.com/containerd/containerd/releases
-    nerdctl_version: "2.4.4" # https://github.com/containerd/nerdctl/releases
+    containerd_version: "2.4.4" # https://github.com/containerd/containerd/releases
+    nerdctl_version: "2.4.5" # https://github.com/containerd/nerdctl/releases
     # Drives the kubeadm AND kubelet binary downloads, so bumping it rolls the whole fleet.
     # A bump is what arms the upgrade path; see docs/operations/kubernetes-upgrades.md.
     kubeadm_version: "1.37.4" # https://kubernetes.io/releases/
