@@ -12,7 +12,7 @@ vulnerabilities:
     purls:
       - pkg:pypi/setuptools@70.3.0
     statement: pip retains only pkg_resources from setuptools; the affected setuptools.package_index module is absent
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   # No OpenTofu release ships the fixed libraries yet. Drop these when one does.
   - id: CVE-2026-56864
     paths:
@@ -20,49 +20,49 @@ vulnerabilities:
     purls:
       - pkg:golang/golang.org/x/mod@v0.39.0
     statement: the affected sumdb client is not compiled into OpenTofu
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-56865
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/golang.org/x/mod@v0.39.0
     statement: the affected sumdb/tlog package is not compiled into OpenTofu
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-78661
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/golang.org/x/net@v0.57.0
     statement: the affected html package is not compiled into OpenTofu
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-84445
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/google.golang.org/grpc@v1.83.1
     statement: only affects xDS gRPC servers, and OpenTofu never starts one
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-116587
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4
     statement: OpenTofu never calls the affected JWK parsing
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-116591
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/github.com/klauspost/compress@v1.19.2
     statement: only reached when downloading a remote module packed as zstd, and every module here is local
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-78669
     paths:
       - usr/local/bin/tofu
     purls:
       - pkg:golang/golang.org/x/net@v0.57.0
     statement: reachable, but needs a malicious HTTPS server that OpenTofu is configured to use, and only wastes CPU in a command run by hand
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   # No release of helm, kubectl, task, tflint or trivy is built with Go 1.27.5 or 1.26.12 yet. Drop
   # these when they are. OpenTofu already is, and is listed only where its golang.org/x/net matches.
   - id: CVE-2026-97044
@@ -81,24 +81,7 @@ vulnerabilities:
       - pkg:golang/golang.org/x/net@v0.62.0
       - pkg:golang/golang.org/x/net@v0.63.0
     statement: only wastes CPU, and needs a hostile host name, while these tools only contact hosts the maintainer chose
-    expired_at: 2026-12-31
-  - id: CVE-2026-97047
-    paths:
-      - usr/local/bin/helm
-      - usr/local/bin/kubectl
-      - usr/local/bin/task
-      - usr/local/bin/tflint
-      - usr/local/bin/tofu
-      - usr/local/bin/trivy
-    purls:
-      - pkg:golang/stdlib@v1.26.10
-      - pkg:golang/stdlib@v1.26.11
-      - pkg:golang/stdlib@v1.27.4
-      - pkg:golang/golang.org/x/net@v0.57.0
-      - pkg:golang/golang.org/x/net@v0.62.0
-      - pkg:golang/golang.org/x/net@v0.63.0
-    statement: only affects servers and reverse proxies, and the toolbox runs these tools as clients
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-97048
     paths:
       - usr/local/bin/helm
@@ -111,7 +94,7 @@ vulnerabilities:
       - pkg:golang/stdlib@v1.26.11
       - pkg:golang/stdlib@v1.27.4
     statement: only affects programs that accept form uploads or proxy requests, and the toolbox runs these tools as clients
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-97049
     paths:
       - usr/local/bin/helm
@@ -124,7 +107,7 @@ vulnerabilities:
       - pkg:golang/stdlib@v1.26.11
       - pkg:golang/stdlib@v1.27.4
     statement: only affects programs that accept form uploads, and the toolbox runs these tools as clients
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-97050
     paths:
       - usr/local/bin/helm
@@ -133,7 +116,7 @@ vulnerabilities:
     purls:
       - pkg:golang/stdlib@v1.27.4
     statement: only wastes CPU and memory, and needs a hostile server that a tool is pointed at by hand
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
   - id: CVE-2026-97053
     paths:
       - usr/local/bin/helm
@@ -146,7 +129,7 @@ vulnerabilities:
       - pkg:golang/stdlib@v1.26.11
       - pkg:golang/stdlib@v1.27.4
     statement: only affects clients behind an https:// proxy, and the toolbox sets none
-    expired_at: 2026-12-31
+    expired_at: 2027-01-31
 
 misconfigurations:
   # Dockerfile checks - acceptable for this use case
