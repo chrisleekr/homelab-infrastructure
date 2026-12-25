@@ -861,7 +861,7 @@ variable "litellm_ui_paths" {
 variable "litellm_image_tag" {
   description = "Tag for ghcr.io/berriai/litellm. Must match the tag the vendored LiteLLM chart was copied from"
   type        = string
-  default     = "1.114.2"
+  default     = "1.115.0"
 }
 
 variable "litellm_postgres_image_tag" {
